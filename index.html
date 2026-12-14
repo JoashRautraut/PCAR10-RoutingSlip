@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- PCA Region X Digital Routing Slip System (Supabase Live — Save as index.html) -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -14,6 +15,8 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- QRCode.js CDN for Printable Routing Slip QR -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Supabase JS Client CDN (Works directly on GitHub Pages without build tools) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <script>
     tailwind.config = {
@@ -181,10 +184,19 @@
             id="btn-open-cloud-modal"
             type="button"
             class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 text-emerald-50 border border-white/15 transition cursor-pointer"
-            title="Configure live multi-device sync & QR base URL"
+            title="Supabase Database status & QR Base URL settings"
           >
-            <i data-lucide="cloud" class="w-3.5 h-3.5 text-amber-300"></i>
-            <span id="cloud-status-label">QR &amp; Sync</span>
+            <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="cloud-status-label">Connecting DB...</span>
+          </button>
+          <button
+            id="btn-refresh-dashboard"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 text-emerald-50 border border-white/15 transition cursor-pointer"
+            title="Sync latest documents from Supabase"
+          >
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Sync</span>
           </button>
           <button
             id="btn-reset-data"
@@ -393,7 +405,7 @@
             id="btn-refresh-track"
             type="button"
             class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition cursor-pointer"
-            title="Refresh latest document status"
+            title="Refresh latest document status from Supabase"
           >
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
             <span>Refresh</span>
@@ -671,7 +683,7 @@
         <!-- Public View-Only Footer Notice (Shown only when accessed via QR scan) -->
         <div id="public-readonly-footer" class="hidden text-center text-[11px] text-slate-500 pt-2 pb-1 border-t border-slate-200/80">
           <p class="font-semibold text-slate-600">Philippine Coconut Authority — Region X (Northern Mindanao)</p>
-          <p class="mt-0.5">Public Document Status Tracker &bull; Read-Only View</p>
+          <p class="mt-0.5">Public Document Status Tracker &bull; Live Supabase Read-Only View</p>
         </div>
 
       </div>
@@ -690,7 +702,7 @@
         </span>
         <h2 class="text-base font-bold text-slate-900 mt-2">Document Not Found</h2>
         <p id="public-not-found-msg" class="text-xs text-slate-600 mt-1.5 leading-relaxed">
-          We could not find this routing slip in the registry. Please verify the QR code or contact the PCA Region X Records Unit.
+          We could not find this routing slip in the Supabase database. Please verify the QR code or contact the PCA Region X Records Unit.
         </p>
       </div>
       <button
@@ -1055,7 +1067,7 @@
         </div>
         <div>
           <h3 class="text-sm font-bold text-slate-900">Reset Sample Data?</h3>
-          <p class="text-xs text-slate-500 mt-0.5">This will restore the 4 default sample documents and clear any custom entries.</p>
+          <p class="text-xs text-slate-500 mt-0.5">This will restore the 4 default sample documents in Supabase and clear any custom entries.</p>
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
@@ -1069,22 +1081,27 @@
     </div>
   </div>
 
-  <!-- ==================== QR BASE URL & LIVE CLOUD SYNC MODAL ==================== -->
+  <!-- ==================== QR BASE URL & SUPABASE STATUS MODAL ==================== -->
   <div id="cloud-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
     <div id="cloud-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
     <div class="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
       <div class="bg-[#14532d] text-white px-5 py-4 flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <i data-lucide="qr-code" class="w-5 h-5 text-amber-300"></i>
-          <h3 class="text-sm font-bold">QR Code Link &amp; Live Multi-Device Sync</h3>
+          <i data-lucide="database" class="w-5 h-5 text-amber-300"></i>
+          <h3 class="text-sm font-bold">Supabase Database &amp; QR Settings</h3>
         </div>
         <button id="btn-close-cloud-modal" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
       <form id="cloud-settings-form" class="p-5 space-y-4">
-        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 leading-relaxed">
-          <strong>Read-Only QR Tracking:</strong> Scanning a printed QR opens a strictly view-only Roadmap (no dashboard or edit access). Connect a free Firebase Realtime Database URL below so all 6 units share live updates across devices.
+        <div id="supabase-connection-card" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900 space-y-1">
+          <p class="font-bold flex items-center gap-1.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-700"></i>
+            <span>Supabase Cloud Database Configured</span>
+          </p>
+          <p class="font-mono text-[11px] text-emerald-800 break-all">https://scouoihzispksszdnfof.supabase.co</p>
+          <p class="text-[11px] text-emerald-700">Table: <code class="font-mono font-bold">public.routing_documents</code> &bull; All 6 units &amp; QR scans sync live.</p>
         </div>
 
         <div>
@@ -1100,26 +1117,13 @@
           <p class="text-[11px] text-slate-500 mt-1">Used when printing from local VS Code so phones open your live GitHub Pages site.</p>
         </div>
 
-        <div>
-          <label for="input-cloud-db-url" class="block text-xs font-semibold text-slate-700 mb-1">
-            Optional: Firebase Realtime Database URL (Live Sync Across Units)
-          </label>
-          <input
-            id="input-cloud-db-url"
-            type="url"
-            placeholder="https://your-project-default-rtdb.firebaseio.com"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
-          />
-          <p class="text-[11px] text-slate-500 mt-1">Leave blank for local browser storage. If set, all 6 units share one live registry.</p>
-        </div>
-
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
           <button id="btn-cancel-cloud" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-            Cancel
+            Close
           </button>
           <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#14532d] hover:bg-[#15803d] text-white transition cursor-pointer">
             <i data-lucide="save" class="w-3.5 h-3.5"></i>
-            <span>Save &amp; Sync</span>
+            <span>Save &amp; Re-Sync</span>
           </button>
         </div>
       </form>
@@ -1132,12 +1136,20 @@
   <!-- ==================== APPLICATION SCRIPT ==================== -->
   <script>
     // =========================================================================
-    // 1. CONSTANTS & OFFICIAL PCA REGION X CONFIGURATION
+    // 1. CONSTANTS, SUPABASE CONFIG & OFFICIAL PCA REGION X CONFIGURATION
     // =========================================================================
+    const SUPABASE_URL = 'https://scouoihzispksszdnfof.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_z1shwMZDsZ-jsUsdMmML3Q_O5_s8Pj2';
+    const SUPABASE_TABLE = 'routing_documents';
+
     const STORAGE_KEY = 'pca_r10_routing_docs_v2';
     const QR_BASE_URL_KEY = 'pca_r10_qr_base_url_v1';
-    const CLOUD_DB_URL_KEY = 'pca_r10_cloud_db_url_v1';
     const DEFAULT_PUBLIC_SITE_URL = 'https://joashrautraut.github.io/PCAR10-RoutingSlip/';
+
+    const supabaseClient =
+      typeof window.supabase !== 'undefined'
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+        : null;
 
     const UNITS = [
       { id: 'ORM', name: 'ORM (Office of Regional Manager)', short: 'ORM', color: 'bg-emerald-100 text-emerald-900 border-emerald-200' },
@@ -1175,7 +1187,7 @@
         subject: 'Regional Travel Order — Field Monitoring of Coconut Seedlings in Bukidnon & Misamis Oriental',
         status: 'IN_PROGRESS',
         currentUnit: 'ORM',
-        createdAt: '2026-12-10T08:30:00',
+        createdAt: '2026-12-10T08:30:00Z',
         history: [
           {
             type: 'forward',
@@ -1234,7 +1246,7 @@
         subject: 'Disbursement Voucher — Monthly Regional Office Electricity & Water Utilities (November 2026)',
         status: 'RETURNED',
         currentUnit: 'AU',
-        createdAt: '2026-12-09T09:10:00',
+        createdAt: '2026-12-09T09:10:00Z',
         history: [
           {
             type: 'forward',
@@ -1269,7 +1281,7 @@
         subject: 'Q4 Coconut Nursery Accomplishment & Seednut Distribution Technical Report',
         status: 'IN_PROGRESS',
         currentUnit: 'Technical Unit',
-        createdAt: '2026-12-13T10:05:00',
+        createdAt: '2026-12-13T10:05:00Z',
         history: [
           {
             type: 'forward',
@@ -1291,7 +1303,7 @@
         subject: 'Application for Renewal of Copra & Coconut Oil Exporter Regulatory Permit — Cagayan de Oro Port',
         status: 'COMPLETED',
         currentUnit: 'CPRO',
-        createdAt: '2026-12-05T13:20:00',
+        createdAt: '2026-12-05T13:20:00Z',
         history: [
           {
             type: 'forward',
@@ -1344,10 +1356,175 @@
     let routeFormMode = 'forward'; // 'forward' | 'return'
     let selectedAuditIndex = null;
     let isPublicTrackMode = false; // True when opened via QR scan (strictly view-only, no dashboard)
+    let isSupabaseConnected = false;
 
     // =========================================================================
-    // 3. HELPER FUNCTIONS, STORAGE & CLOUD SYNC
+    // 3. SUPABASE DATABASE ADAPTER & HELPER FUNCTIONS
     // =========================================================================
+    function docToDbRow(doc) {
+      return {
+        id: doc.id,
+        ref_no: doc.refNo,
+        subject: doc.subject,
+        status: doc.status || 'IN_PROGRESS',
+        current_unit: doc.currentUnit,
+        created_at: doc.createdAt || new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        history: Array.isArray(doc.history) ? doc.history : [],
+      };
+    }
+
+    function dbRowToDoc(row) {
+      return {
+        id: row.id,
+        refNo: row.ref_no,
+        subject: row.subject,
+        status: row.status || 'IN_PROGRESS',
+        currentUnit: row.current_unit,
+        createdAt: row.created_at || new Date().toISOString(),
+        updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
+        history: Array.isArray(row.history) ? row.history : [],
+      };
+    }
+
+    function setDbStatusUI(state, detail = '') {
+      const dot = document.getElementById('db-status-dot');
+      const label = document.getElementById('cloud-status-label');
+      if (!dot || !label) return;
+
+      if (state === 'online') {
+        isSupabaseConnected = true;
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        label.textContent = 'Supabase Live';
+      } else if (state === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        label.textContent = 'Syncing DB...';
+      } else {
+        isSupabaseConnected = false;
+        dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+        label.textContent = detail || 'Offline (Local)';
+      }
+    }
+
+    async function syncFromSupabase(seedIfEmpty = true) {
+      if (!supabaseClient) {
+        setDbStatusUI('offline');
+        return false;
+      }
+      setDbStatusUI('syncing');
+      try {
+        const { data, error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .select('*')
+          .order('updated_at', { ascending: false });
+
+        if (error) {
+          console.error('Supabase fetch error:', error);
+          setDbStatusUI('offline', 'DB Error');
+          if (!isPublicTrackMode) {
+            showToast(`Supabase error: ${error.message}`, 'warning');
+          }
+          return false;
+        }
+
+        if (Array.isArray(data) && data.length > 0) {
+          documents = data.map(dbRowToDoc);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+          setDbStatusUI('online');
+          if (!isPublicTrackMode) renderDashboard();
+          return true;
+        }
+
+        // Table exists but is empty -> seed the 4 sample documents once so dashboard & QR work right away
+        if (seedIfEmpty && !isPublicTrackMode) {
+          const seedDocs = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_DOCS));
+          const { error: seedError } = await supabaseClient
+            .from(SUPABASE_TABLE)
+            .upsert(seedDocs.map(docToDbRow), { onConflict: 'id' });
+
+          if (!seedError) {
+            documents = seedDocs;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+            setDbStatusUI('online');
+            renderDashboard();
+            return true;
+          }
+        }
+
+        setDbStatusUI('online');
+        return true;
+      } catch (err) {
+        console.error('Supabase network failure:', err);
+        setDbStatusUI('offline');
+        return false;
+      }
+    }
+
+    async function saveDocToSupabase(doc) {
+      if (!supabaseClient) return false;
+      try {
+        const { error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .upsert(docToDbRow(doc), { onConflict: 'id' });
+        if (error) {
+          console.error('Supabase upsert error:', error);
+          showToast(`Saved locally only (DB error: ${error.message})`, 'warning');
+          return false;
+        }
+        setDbStatusUI('online');
+        return true;
+      } catch (err) {
+        console.error('Supabase upsert exception:', err);
+        setDbStatusUI('offline');
+        return false;
+      }
+    }
+
+    async function fetchSingleDocByRefFromSupabase(trackRef) {
+      if (!supabaseClient || !trackRef) return null;
+      try {
+        const { data, error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .select('*')
+          .ilike('ref_no', trackRef.trim())
+          .maybeSingle();
+
+        if (error) {
+          console.error('Supabase single-doc fetch error:', error);
+          return null;
+        }
+        return data ? dbRowToDoc(data) : null;
+      } catch (err) {
+        console.error('Supabase single-doc network error:', err);
+        return null;
+      }
+    }
+
+    async function resetSampleDataInSupabase() {
+      const freshDocs = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_DOCS));
+      documents = freshDocs;
+      saveDocumentsLocal();
+
+      if (!supabaseClient) return false;
+      try {
+        // Delete existing rows then insert fresh sample docs
+        await supabaseClient.from(SUPABASE_TABLE).delete().neq('id', '');
+        const { error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .upsert(freshDocs.map(docToDbRow), { onConflict: 'id' });
+        if (error) {
+          console.error('Supabase reset error:', error);
+          showToast(`Local reset done; DB error: ${error.message}`, 'warning');
+          return false;
+        }
+        setDbStatusUI('online');
+        return true;
+      } catch (err) {
+        console.error('Supabase reset exception:', err);
+        return false;
+      }
+    }
+
     function getQrBaseUrl() {
       const saved = (localStorage.getItem(QR_BASE_URL_KEY) || '').trim();
       if (saved && saved.includes('joashraut.github.io')) {
@@ -1368,51 +1545,7 @@
       return current;
     }
 
-    function getCloudDbUrl() {
-      const raw = (localStorage.getItem(CLOUD_DB_URL_KEY) || '').trim();
-      return raw ? raw.replace(/\/+$/, '') : '';
-    }
-
-    function updateCloudBadge() {
-      const label = document.getElementById('cloud-status-label');
-      if (!label) return;
-      label.textContent = getCloudDbUrl() ? 'Live Sync ON' : 'QR & Sync';
-    }
-
-    async function syncFromCloud() {
-      const dbUrl = getCloudDbUrl();
-      if (!dbUrl) return false;
-      try {
-        const res = await fetch(`${dbUrl}/pca_r10_docs.json`);
-        if (!res.ok) return false;
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          documents = data;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
-          if (!isPublicTrackMode) renderDashboard();
-          return true;
-        }
-      } catch (err) {
-        console.warn('Cloud sync fetch failed:', err);
-      }
-      return false;
-    }
-
-    async function pushToCloud() {
-      const dbUrl = getCloudDbUrl();
-      if (!dbUrl) return;
-      try {
-        await fetch(`${dbUrl}/pca_r10_docs.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(documents),
-        });
-      } catch (err) {
-        console.warn('Cloud sync push failed:', err);
-      }
-    }
-
-    function loadDocuments() {
+    function loadDocumentsLocal() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
@@ -1426,17 +1559,14 @@
         console.error('Failed to read from localStorage:', e);
       }
       documents = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_DOCS));
-      saveDocuments(false);
+      saveDocumentsLocal();
     }
 
-    function saveDocuments(syncCloud = true) {
+    function saveDocumentsLocal() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
       } catch (e) {
         console.error('Failed to save to localStorage:', e);
-      }
-      if (syncCloud) {
-        pushToCloud();
       }
     }
 
@@ -1538,46 +1668,11 @@
       return { ms: elapsedMs, text: formatDurationMs(elapsedMs), label: 'At current unit' };
     }
 
-    function decodeDocFromQr(encodedStr) {
-      try {
-        const padded = encodedStr.replace(/-/g, '+').replace(/_/g, '/');
-        const jsonStr = decodeURIComponent(escape(atob(padded)));
-        const p = JSON.parse(jsonStr);
-        if (!p || !p.r || !Array.isArray(p.h)) return null;
-        return {
-          id: 'doc-qr-' + Date.now(),
-          refNo: p.r,
-          subject: p.s || 'Scanned Routing Slip',
-          status: p.st || 'IN_PROGRESS',
-          currentUnit: p.c || (p.h[p.h.length - 1] ? p.h[p.h.length - 1].to : 'ORM'),
-          createdAt: new Date().toISOString(),
-          history: p.h.map((item) => ({
-            type: item.t === 'r' ? 'return' : item.t === 'rs' ? 'resubmit' : 'forward',
-            returnReason: item.rr || '',
-            fromUnit: item.f || '',
-            fromPerson: item.sn || '',
-            toUnit: item.to || '',
-            toPerson: item.tp || '',
-            date: item.d || getCurrentDateInput(),
-            time: item.tm || '08:00',
-            sender: item.sn || '',
-            actionNo: Number(item.a || 2),
-            remarks: item.rm || '',
-          })),
-        };
-      } catch (err) {
-        console.warn('Failed to decode QR payload:', err);
-        return null;
-      }
-    }
-
     // Build a short, easy-to-scan QR URL that redirects straight to the view-only Roadmap
     function buildRoadmapTrackUrl(doc) {
       const baseUrl = getQrBaseUrl();
       const refNo = typeof doc === 'string' ? doc : doc.refNo;
-      const dbUrl = getCloudDbUrl();
-      const dbParam = dbUrl ? `&db=${encodeURIComponent(dbUrl)}` : '';
-      return `${baseUrl}?track=${encodeURIComponent(refNo)}&view=1${dbParam}`;
+      return `${baseUrl}?track=${encodeURIComponent(refNo)}&view=1`;
     }
 
     function copyTextFallback(text) {
@@ -1599,10 +1694,7 @@
     function hasTrackDeepLink() {
       const params = new URLSearchParams(window.location.search);
       if (params.get('track') || params.get('view') === '1') return true;
-      if (
-        window.location.hash &&
-        (window.location.hash.startsWith('#d=') || window.location.hash.startsWith('#track='))
-      ) {
+      if (window.location.hash && window.location.hash.startsWith('#track=')) {
         return true;
       }
       return false;
@@ -1650,7 +1742,7 @@
       const notFoundEl = document.getElementById('public-not-found-view');
       const msgEl = document.getElementById('public-not-found-msg');
       if (msgEl && refLabel) {
-        msgEl.textContent = `Document "${refLabel}" was not found in the registry. If this is a newly created slip, make sure Live Cloud Sync is connected on the office computer.`;
+        msgEl.textContent = `Document "${refLabel}" was not found in the Supabase database. Please check the reference number or tap Refresh.`;
       }
       if (notFoundEl) notFoundEl.classList.remove('hidden');
       lucide.createIcons();
@@ -1658,57 +1750,31 @@
 
     async function handleDeepLinkTrack() {
       const params = new URLSearchParams(window.location.search);
-      const dbParam = params.get('db');
-      if (dbParam && !getCloudDbUrl()) {
-        localStorage.setItem(CLOUD_DB_URL_KEY, dbParam.trim());
-        updateCloudBadge();
-        await syncFromCloud();
-      }
-
       let trackRef = params.get('track');
-      let embeddedData = null;
-
-      if (window.location.hash) {
-        if (window.location.hash.startsWith('#d=')) {
-          embeddedData = window.location.hash.slice(3);
-        } else if (window.location.hash.startsWith('#track=') && !trackRef) {
-          trackRef = decodeURIComponent(window.location.hash.replace('#track=', ''));
-        }
+      if (!trackRef && window.location.hash && window.location.hash.startsWith('#track=')) {
+        trackRef = decodeURIComponent(window.location.hash.replace('#track=', ''));
       }
 
-      if (!trackRef && !embeddedData) return;
+      if (!trackRef) return;
 
       // Lock interface into Read-Only Public Tracker Mode (no dashboard, no editing)
       activatePublicTrackMode();
       document.getElementById('public-not-found-view')?.classList.add('hidden');
 
-      if (embeddedData) {
-        const scannedDoc = decodeDocFromQr(embeddedData);
-        if (scannedDoc) {
-          const existingIdx = documents.findIndex(
-            (d) => d.refNo.toLowerCase() === scannedDoc.refNo.toLowerCase()
-          );
-          if (existingIdx === -1) {
-            documents.unshift(scannedDoc);
-            saveDocuments(false);
-            openTrackerModal(scannedDoc.id);
-            return;
-          } else {
-            if (scannedDoc.history.length > documents[existingIdx].history.length) {
-              documents[existingIdx] = { ...scannedDoc, id: documents[existingIdx].id };
-              saveDocuments(false);
-            }
-            openTrackerModal(documents[existingIdx].id);
-            return;
-          }
+      // 1. Fetch live directly from Supabase first so phone always sees the latest update
+      const liveDoc = await fetchSingleDocByRefFromSupabase(trackRef);
+      if (liveDoc) {
+        const existingIdx = documents.findIndex((d) => d.id === liveDoc.id || d.refNo.toLowerCase() === liveDoc.refNo.toLowerCase());
+        if (existingIdx >= 0) {
+          documents[existingIdx] = liveDoc;
+        } else {
+          documents.unshift(liveDoc);
         }
-      }
-
-      if (!trackRef) {
-        showPublicNotFound('');
+        openTrackerModal(liveDoc.id);
         return;
       }
 
+      // 2. Fallback to already-loaded documents if offline
       const foundDoc = documents.find(
         (d) => d.refNo.toLowerCase() === trackRef.trim().toLowerCase() || d.id === trackRef.trim()
       );
@@ -1908,7 +1974,7 @@
       // Desktop Table Rows
       tbody.innerHTML = filtered
         .map((doc) => {
-          const lastEntry = doc.history[doc.history.length - 1];
+          const lastEntry = doc.history[doc.history.length - 1] || { actionNo: 2, date: '', time: '' };
           const unitInfo = getUnitInfo(doc.currentUnit);
           const isCompleted = doc.status === 'COMPLETED';
           const isReturned = doc.status === 'RETURNED';
@@ -1974,7 +2040,7 @@
       // Mobile Card List
       mobileList.innerHTML = filtered
         .map((doc) => {
-          const lastEntry = doc.history[doc.history.length - 1];
+          const lastEntry = doc.history[doc.history.length - 1] || { actionNo: 2, date: '', time: '' };
           const unitInfo = getUnitInfo(doc.currentUnit);
           const isCompleted = doc.status === 'COMPLETED';
           const isReturned = doc.status === 'RETURNED';
@@ -2025,6 +2091,7 @@
     }
 
     function renderDashboard() {
+      if (isPublicTrackMode) return;
       renderKPIs();
       renderUnitFilterPills();
       renderDocumentList();
@@ -2421,7 +2488,7 @@
       const isCompleted = doc.status === 'COMPLETED';
       const isReturned = doc.status === 'RETURNED';
       const unitInfo = getUnitInfo(doc.currentUnit);
-      const lastEntry = doc.history[doc.history.length - 1];
+      const lastEntry = doc.history[doc.history.length - 1] || { actionNo: 2, fromUnit: '', sender: '', remarks: '' };
       selectedAuditIndex = doc.history.length - 1;
 
       // Header
@@ -2538,7 +2605,6 @@
       const reopenBtn = document.getElementById('btn-reopen-doc');
 
       if (isPublicTrackMode) {
-        // Strictly view-only when opened from QR scan: ensure no editing controls exist
         if (formContainer) formContainer.remove();
         if (reopenBtn) reopenBtn.remove();
         if (isCompleted) {
@@ -2571,7 +2637,6 @@
     }
 
     function closeTrackerModal() {
-      // Prevent closing into the dashboard when in QR public view-only mode
       if (isPublicTrackMode) return;
       document.getElementById('tracker-modal').classList.add('hidden');
       selectedDocId = null;
@@ -2667,9 +2732,8 @@
     function initEventListeners() {
       // Public View-Only Tracker Refresh Buttons (always active)
       const refreshPublicTrack = async () => {
-        await syncFromCloud();
         await handleDeepLinkTrack();
-        showToast('Document status refreshed.');
+        showToast('Latest status loaded from Supabase.');
       };
       document.getElementById('btn-refresh-track')?.addEventListener('click', refreshPublicTrack);
       document.getElementById('btn-retry-public-track')?.addEventListener('click', refreshPublicTrack);
@@ -2677,6 +2741,12 @@
 
       // In QR View-Only mode, skip binding all dashboard, editing, routing, and printing listeners
       if (isPublicTrackMode) return;
+
+      // Manual Dashboard Sync Button
+      document.getElementById('btn-refresh-dashboard').addEventListener('click', async () => {
+        const ok = await syncFromSupabase(false);
+        if (ok) showToast('Synced latest routing slips from Supabase.');
+      });
 
       // Search & Status Filter
       document.getElementById('search-input').addEventListener('input', (e) => {
@@ -2705,11 +2775,10 @@
         copyTextFallback(buildRoadmapTrackUrl(doc));
       });
 
-      // Cloud Sync & QR Base URL Modal
+      // Supabase Status & QR Base URL Modal
       const cloudModal = document.getElementById('cloud-modal');
       const openCloudModal = () => {
         document.getElementById('input-qr-base-url').value = getQrBaseUrl();
-        document.getElementById('input-cloud-db-url').value = getCloudDbUrl();
         cloudModal.classList.remove('hidden');
         lucide.createIcons();
       };
@@ -2723,29 +2792,17 @@
       document.getElementById('cloud-settings-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const qrUrl = document.getElementById('input-qr-base-url').value.trim();
-        const dbUrl = document.getElementById('input-cloud-db-url').value.trim();
         if (qrUrl) {
           localStorage.setItem(QR_BASE_URL_KEY, qrUrl);
         } else {
           localStorage.removeItem(QR_BASE_URL_KEY);
         }
-        if (dbUrl) {
-          localStorage.setItem(CLOUD_DB_URL_KEY, dbUrl);
-        } else {
-          localStorage.removeItem(CLOUD_DB_URL_KEY);
-        }
-        updateCloudBadge();
         closeCloudModal();
-        if (dbUrl) {
-          const synced = await syncFromCloud();
-          if (!synced) await pushToCloud();
-          showToast('QR URL & Live Cloud Sync saved!');
-        } else {
-          showToast('QR Base URL saved!');
-        }
+        await syncFromSupabase(false);
+        showToast('QR Base URL saved & synced with Supabase!');
       });
 
-      // Local default image + persistent custom PNG letterhead upload and reset
+      // Local default image + persistent custom PNG letterhead upload and reset (PRESERVED)
       const BG_STORAGE_KEY = 'pca_r10_custom_bg_v1';
       const DEFAULT_BG_SRC = 'Blue%20Cute%20Illustrative%20Baptism%20Invitation.png';
       const bgFileInput = document.getElementById('input-custom-bg');
@@ -2822,7 +2879,7 @@
       });
 
       // Route / Forward / Return Document Form Submit
-      document.getElementById('route-document-form').addEventListener('submit', (e) => {
+      document.getElementById('route-document-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedDocId) return;
         const doc = documents.find((d) => d.id === selectedDocId);
@@ -2855,9 +2912,10 @@
           });
           doc.currentUnit = toUnit;
           doc.status = 'RETURNED';
-          saveDocuments();
+          saveDocumentsLocal();
           renderDashboard();
           openTrackerModal(doc.id);
+          await saveDocToSupabase(doc);
           showToast(`${doc.refNo} returned to ${toUnit} for correction.`, 'warning');
           return;
         }
@@ -2878,9 +2936,10 @@
         doc.currentUnit = toUnit;
         doc.status = markCompleted ? 'COMPLETED' : 'IN_PROGRESS';
 
-        saveDocuments();
+        saveDocumentsLocal();
         renderDashboard();
         openTrackerModal(doc.id);
+        await saveDocToSupabase(doc);
         showToast(
           markCompleted
             ? `${doc.refNo} marked as Completed / Filed.`
@@ -2891,14 +2950,15 @@
       });
 
       // Reopen Completed Document
-      document.getElementById('btn-reopen-doc').addEventListener('click', () => {
+      document.getElementById('btn-reopen-doc').addEventListener('click', async () => {
         if (!selectedDocId) return;
         const doc = documents.find((d) => d.id === selectedDocId);
         if (!doc) return;
         doc.status = 'IN_PROGRESS';
-        saveDocuments();
+        saveDocumentsLocal();
         renderDashboard();
         openTrackerModal(doc.id);
+        await saveDocToSupabase(doc);
         showToast(`${doc.refNo} reopened for routing.`);
       });
 
@@ -2923,7 +2983,7 @@
       document.getElementById('btn-cancel-new-modal').addEventListener('click', closeNewModal);
       document.getElementById('new-doc-backdrop').addEventListener('click', closeNewModal);
 
-      document.getElementById('new-doc-form').addEventListener('submit', (e) => {
+      document.getElementById('new-doc-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const refNo = document.getElementById('new-ref-no').value.trim();
         const subject = document.getElementById('new-subject').value.trim();
@@ -2958,10 +3018,11 @@
         };
 
         documents.unshift(newDoc);
-        saveDocuments();
+        saveDocumentsLocal();
         closeNewModal();
         renderDashboard();
-        showToast(`Created routing slip ${refNo}. Opening print preview...`);
+        await saveDocToSupabase(newDoc);
+        showToast(`Saved ${refNo} to Supabase! Opening print preview...`);
         openTrackerModal(newDoc.id);
         openPrintModal();
 
@@ -2979,9 +3040,7 @@
       });
       document.getElementById('btn-cancel-confirm').addEventListener('click', () => confirmModal.classList.add('hidden'));
       document.getElementById('confirm-backdrop').addEventListener('click', () => confirmModal.classList.add('hidden'));
-      document.getElementById('btn-proceed-reset').addEventListener('click', () => {
-        documents = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_DOCS));
-        saveDocuments();
+      document.getElementById('btn-proceed-reset').addEventListener('click', async () => {
         activeUnitFilter = 'ALL';
         activeStatusFilter = 'ALL';
         searchQuery = '';
@@ -2989,8 +3048,9 @@
         document.getElementById('status-filter').value = 'ALL';
         confirmModal.classList.add('hidden');
         closeTrackerModal();
+        await resetSampleDataInSupabase();
         renderDashboard();
-        showToast('Sample data has been restored.');
+        showToast('Sample data has been restored in Supabase.');
       });
     }
 
@@ -3003,14 +3063,16 @@
         activatePublicTrackMode();
       }
       populateSelectOptions();
-      loadDocuments();
-      updateCloudBadge();
+      loadDocumentsLocal();
       initEventListeners();
-      if (!isPublicTrackMode) {
+
+      if (isPublicTrackMode) {
+        await handleDeepLinkTrack();
+      } else {
         renderDashboard();
+        await syncFromSupabase(true);
       }
-      await syncFromCloud();
-      await handleDeepLinkTrack();
+
       lucide.createIcons();
     });
   </script>
