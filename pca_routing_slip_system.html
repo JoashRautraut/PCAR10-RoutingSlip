@@ -790,18 +790,18 @@
       <div class="overflow-auto p-5 bg-slate-200 flex-1 flex flex-col items-center">
         <div class="no-print mb-2 text-[11px] font-medium text-slate-600 flex items-center gap-1.5">
           <i data-lucide="scissors" class="w-3.5 h-3.5 text-slate-500"></i>
-          <span>Formatted for <strong>Half A4 Bond Paper</strong> (210mm &times; 148mm). Local BG file: <code class="px-1 py-0.5 bg-slate-300/70 rounded font-mono text-[10px]">routing-bg.png</code> &bull; Enable "Background graphics" when printing.</span>
+          <span>Formatted for <strong>Half A4 Bond Paper</strong> (210mm &times; 148mm). Default background: <code class="px-1 py-0.5 bg-slate-300/70 rounded font-mono text-[10px]">Blue Cute Illustrative Baptism Invitation.png</code> &bull; Enable "Background graphics" when printing.</span>
         </div>
 
         <div id="print-area" class="half-a4-sheet mx-auto px-7 py-4 border border-slate-300 shadow-md text-black flex flex-col justify-between">
-          <!-- Local / Custom Background Layer (Loads saved upload or routing-bg.png automatically) -->
+          <!-- Local / Custom Background Layer (Loads saved upload or the default letterhead image) -->
           <img
             id="print-custom-bg-img"
             alt="PCA Region X Letterhead Background"
             class="hidden absolute inset-0 w-full h-full object-fill pointer-events-none z-0"
           />
 
-          <!-- Built-in Vector Letterhead Background (Fallback if routing-bg.png is not in the folder) -->
+          <!-- Built-in Vector Letterhead Background (Fallback if the default image is unavailable) -->
           <div id="print-vector-bg" class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
             <!-- Top-Left Layered Green & Gold Swoosh -->
             <svg viewBox="0 0 360 110" preserveAspectRatio="none" class="absolute top-0 left-0 w-[86mm] h-[23mm]">
@@ -823,7 +823,7 @@
           <div class="relative z-10 flex flex-col h-full justify-between">
             <!-- Official Header: Logos (Left) + Agency Title (Center) + QR Code (Right) -->
             <div class="border-b-[1.5px] border-black pb-1.5 mb-1.5 flex items-center justify-between gap-2 pt-1.5">
-              <!-- Official Emblems Cluster (Acts as spacer when routing-bg.png is loaded so text won't overlap PNG logos) -->
+              <!-- Official Emblems Cluster (Acts as spacer when the background image is loaded so text won't overlap PNG logos) -->
               <div id="print-vector-logos" class="shrink-0 min-w-[46mm] flex items-center gap-1.5 pl-1 pt-2">
                 <!-- Bagong Pilipinas Emblem -->
                 <svg viewBox="0 0 64 64" class="w-9 h-9">
@@ -2300,8 +2300,9 @@
         copyTextFallback(buildRoadmapTrackUrl(doc.refNo));
       });
 
-      // Local routing-bg.png Auto-Load + Persistent Custom PNG Letterhead Upload & Reset
+      // Local default image + persistent custom PNG letterhead upload and reset
       const BG_STORAGE_KEY = 'pca_r10_custom_bg_v1';
+      const DEFAULT_BG_SRC = 'Blue%20Cute%20Illustrative%20Baptism%20Invitation.png';
       const bgFileInput = document.getElementById('input-custom-bg');
       const customBgImg = document.getElementById('print-custom-bg-img');
       const vectorBg = document.getElementById('print-vector-bg');
@@ -2330,13 +2331,13 @@
         applyVectorFallbackMode();
       });
 
-      // Check if user previously uploaded a custom BG image; otherwise try local routing-bg.png
+      // Check if user previously uploaded a custom background; otherwise load the local default image
       const savedBg = localStorage.getItem(BG_STORAGE_KEY);
       if (savedBg) {
         customBgImg.src = savedBg;
         resetBgBtn.classList.remove('hidden');
       } else {
-        customBgImg.src = 'routing-bg.png';
+        customBgImg.src = DEFAULT_BG_SRC;
       }
 
       bgFileInput.addEventListener('change', (e) => {
@@ -2362,7 +2363,7 @@
         bgFileInput.value = '';
         localStorage.removeItem(BG_STORAGE_KEY);
         resetBgBtn.classList.add('hidden');
-        customBgImg.src = 'routing-bg.png';
+        customBgImg.src = DEFAULT_BG_SRC;
         showToast('Reverted to default letterhead background.');
       });
 
