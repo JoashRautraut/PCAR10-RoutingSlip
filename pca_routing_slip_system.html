@@ -1,0 +1,2561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PCA Region X — Digital Routing Slip & Document Monitoring System</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- QRCode.js CDN for Printable Routing Slip QR -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            pca: {
+              dark: '#14532d',
+              primary: '#15803d',
+              light: '#dcfce7',
+              gold: '#d97706',
+              goldLight: '#fef3c7',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+    }
+
+    /* Print Styles: Only show the official printable routing slip (Half A4: 210mm x 148mm) */
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body * {
+        visibility: hidden !important;
+      }
+      #print-area,
+      #print-area * {
+        visibility: visible !important;
+      }
+      #print-area {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 210mm !important;
+        height: 148mm !important;
+        max-width: 210mm !important;
+        max-height: 148mm !important;
+        margin: 0 !important;
+        padding: 5mm 8mm 5mm 8mm !important;
+        background-color: #ffffff !important;
+        box-shadow: none !important;
+        border: none !important;
+        border-bottom: 1px dashed #94a3b8 !important;
+        overflow: hidden !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+    }
+
+    /* Half A4 Preview Sheet Styling */
+    .half-a4-sheet {
+      width: 210mm;
+      min-height: 148mm;
+      height: 148mm;
+      position: relative;
+      overflow: hidden;
+      background-color: #ffffff;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased">
+
+  <!-- ==================== TOP NAVIGATION HEADER ==================== -->
+  <header class="bg-[#14532d] text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <!-- Brand / Agency Title -->
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 shadow-inner">
+            <i data-lucide="file-check-2" class="w-6 h-6 text-amber-300"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight text-white">
+                PCA Region X — Digital Routing Slip &amp; Document Monitoring System
+              </h1>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30">
+                Bagong Pilipinas
+              </span>
+            </div>
+            <p class="text-xs text-emerald-100/90 mt-0.5 flex items-center gap-1.5">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+              <span>Zone 3, Poblacion, El Salvador City, Misamis Oriental</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Header Actions -->
+        <div class="flex items-center gap-2.5 self-start md:self-auto">
+          <button
+            id="btn-reset-data"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 text-emerald-50 border border-white/15 transition cursor-pointer"
+            title="Reset to default sample documents"
+          >
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Reset Sample Data</span>
+          </button>
+          <button
+            id="btn-open-new-modal"
+            type="button"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm transition cursor-pointer"
+          >
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>New Routing Slip</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. KPI SUMMARY CARDS -->
+    <section aria-label="Document Summary Statistics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Total Documents -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Documents</p>
+          <p id="kpi-total" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
+          <p class="text-xs text-slate-500 mt-1">All logged routing slips</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center">
+          <i data-lucide="files" class="w-6 h-6"></i>
+        </div>
+      </div>
+
+      <!-- Active / In-Transit -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Active / In-Transit</p>
+          <p id="kpi-active" class="text-3xl font-extrabold text-emerald-700 mt-1">0</p>
+          <p class="text-xs text-slate-500 mt-1">Currently circulating in units</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+          <i data-lucide="send" class="w-6 h-6"></i>
+        </div>
+      </div>
+
+      <!-- Pending Action -->
+      <div class="bg-white rounded-2xl border border-rose-200/90 p-5 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-rose-700">Returned (May Mali)</p>
+          <p id="kpi-returned" class="text-3xl font-extrabold text-rose-600 mt-1">0</p>
+          <p class="text-xs text-rose-600/80 mt-1">For correction / revision</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+          <i data-lucide="undo-2" class="w-6 h-6"></i>
+        </div>
+      </div>
+
+      <!-- Completed / Filed -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-[#14532d]">Completed / Filed</p>
+          <p id="kpi-completed" class="text-3xl font-extrabold text-[#14532d] mt-1">0</p>
+          <p class="text-xs text-slate-500 mt-1">Finalized &amp; archived</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-green-50 text-[#14532d] flex items-center justify-center">
+          <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. UNIT FILTER PILLS & SEARCH BAR -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-4">
+      <!-- Unit Filter Pills -->
+      <div>
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <i data-lucide="building-2" class="w-3.5 h-3.5 text-emerald-700"></i>
+            <span>Filter by Current Unit Location (Active Count)</span>
+          </h2>
+        </div>
+        <div id="unit-filter-pills" class="flex flex-wrap gap-2">
+          <!-- Dynamically rendered unit filter buttons -->
+        </div>
+      </div>
+
+      <!-- Search & Status Filter Row -->
+      <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search by Reference Control No., Subject, or Sender..."
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition"
+          />
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="status-filter" class="text-xs font-semibold text-slate-500 whitespace-nowrap">Status:</label>
+          <select
+            id="status-filter"
+            class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition cursor-pointer"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="IN_PROGRESS">In Progress / Active</option>
+            <option value="RETURNED">Returned (For Correction)</option>
+            <option value="COMPLETED">Completed / Filed</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. DOCUMENT LIST TABLE / CARDS -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Document Routing Registry</h2>
+          <p class="text-xs text-slate-500">Click any document to view its visual roadmap, route to another unit, or print the official slip.</p>
+        </div>
+        <span id="results-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+          0 documents
+        </span>
+      </div>
+
+      <!-- Desktop Table View -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <th class="py-3.5 px-5">Reference Control No.</th>
+              <th class="py-3.5 px-4">Subject</th>
+              <th class="py-3.5 px-4">Current Location</th>
+              <th class="py-3.5 px-4">Time Duration</th>
+              <th class="py-3.5 px-4">Status</th>
+              <th class="py-3.5 px-4">Last Action Requested</th>
+              <th class="py-3.5 px-4">Last Updated</th>
+              <th class="py-3.5 px-5 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="doc-table-body" class="divide-y divide-slate-100 text-sm">
+            <!-- Dynamically rendered rows -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mobile Card List View -->
+      <div id="doc-mobile-list" class="md:hidden divide-y divide-slate-100">
+        <!-- Dynamically rendered cards -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden py-14 px-6 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="folder-search" class="w-7 h-7"></i>
+        </div>
+        <h3 class="text-sm font-bold text-slate-800">No documents found</h3>
+        <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+          Try adjusting your search keywords, unit filter, or status filter — or create a new routing slip.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>Philippine Coconut Authority — Region X (Northern Mindanao) &bull; Digital Routing Slip System</p>
+      <p>Tel. No.: (088) 851-9668 &bull; Email: pca_regionx@pca.gov.ph</p>
+    </div>
+  </footer>
+
+  <!-- ==================== DOCUMENT TRACKER & ROADMAP DRAWER/MODAL ==================== -->
+  <div id="tracker-modal" class="fixed inset-0 z-40 hidden" aria-modal="true" role="dialog">
+    <!-- Backdrop -->
+    <div id="tracker-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"></div>
+
+    <!-- Slide-over Panel -->
+    <div class="fixed inset-y-0 right-0 max-w-3xl w-full bg-white shadow-2xl flex flex-col overflow-hidden">
+      <!-- Drawer Header -->
+      <div class="bg-[#14532d] text-white px-5 sm:px-6 py-4 flex items-start justify-between gap-4 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="tracker-ref-no" class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950">
+              PCA-R10-2026-001
+            </span>
+            <span id="tracker-status-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/15 text-white">
+              In Progress
+            </span>
+          </div>
+          <h2 id="tracker-subject" class="text-base sm:text-lg font-bold text-white mt-1.5 leading-snug">
+            Document Subject
+          </h2>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            id="btn-open-print"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white text-[#14532d] hover:bg-emerald-50 transition cursor-pointer shadow-sm"
+          >
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Print Routing Slip</span>
+          </button>
+          <button
+            id="btn-close-tracker"
+            type="button"
+            class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+            aria-label="Close tracker"
+          >
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Drawer Scrollable Body -->
+      <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-slate-50/60">
+
+        <!-- Returned Alert Banner (Shown only when status === 'RETURNED') -->
+        <div id="tracker-returned-alert" class="hidden rounded-2xl p-4 border-2 border-rose-300 bg-rose-50 shadow-xs space-y-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Current Location Banner -->
+        <div id="tracker-location-banner" class="rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- VISUAL DOCUMENT ROADMAP (Interactive Metro / Flowchart Stepper) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="route" class="w-4 h-4 text-emerald-700"></i>
+                <span>Interactive Metro Document Roadmap</span>
+              </h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Click any station node to inspect its routing details below.</p>
+            </div>
+            <span id="tracker-stops-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">0 stops</span>
+          </div>
+
+          <!-- Legend -->
+          <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>Completed Step</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>Returned (May Mali)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Currently Here</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-600"></span>Filed / Final</span>
+          </div>
+
+          <!-- Metro / Flowchart Horizontal Track -->
+          <div id="roadmap-metro-track" class="overflow-x-auto pt-7 pb-4 px-2">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Per-Unit Time Duration Breakdown -->
+          <div id="roadmap-unit-durations" class="bg-slate-50/90 rounded-xl border border-slate-200/80 p-3 space-y-2">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Selected Node / Routing Audit Trail Details -->
+          <div class="pt-3 border-t border-slate-100 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <i data-lucide="list-checks" class="w-3.5 h-3.5 text-emerald-700"></i>
+                <span>Routing Audit Trail / Station Details</span>
+              </h4>
+              <span class="text-[11px] text-slate-400">Latest at bottom</span>
+            </div>
+            <div id="roadmap-audit-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ROUTE / RETURN DOCUMENT ACTION PANEL -->
+        <div id="route-form-container" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <!-- Mode Switcher Tabs -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 gap-1 w-full sm:w-auto">
+              <button
+                id="tab-mode-forward"
+                type="button"
+                class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer bg-[#14532d] text-white shadow-xs"
+              >
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                <span id="tab-forward-label">Forward / Route</span>
+              </button>
+              <button
+                id="tab-mode-return"
+                type="button"
+                class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer text-rose-700 hover:bg-rose-50"
+              >
+                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                <span>Return / Ibalik (May Mali)</span>
+              </button>
+            </div>
+            <span id="route-mode-hint" class="text-[11px] font-medium text-slate-500">Log next movement</span>
+          </div>
+
+          <form id="route-document-form" class="space-y-4">
+            <!-- Return-specific fields (hidden in Forward mode) -->
+            <div id="return-extra-fields" class="hidden bg-rose-50/80 border border-rose-200 rounded-xl p-4 space-y-3">
+              <div class="flex items-center gap-2 text-rose-800">
+                <i data-lucide="alert-octagon" class="w-4 h-4 shrink-0"></i>
+                <span class="text-xs font-bold">Return Document for Correction (May Mali)</span>
+              </div>
+              <div>
+                <label for="route-return-reason" class="block text-xs font-semibold text-rose-900 mb-1">
+                  Reason for Return / Uri ng Mali <span class="text-rose-600">*</span>
+                </label>
+                <select
+                  id="route-return-reason"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500"
+                >
+                  <option value="Incomplete Attachments / Supporting Docs">Incomplete Attachments / Supporting Docs</option>
+                  <option value="Wrong Computation / Amount">Wrong Computation / Amount</option>
+                  <option value="Missing Signature / Initial">Missing Signature / Initial</option>
+                  <option value="Typographical / Clerical Error">Typographical / Clerical Error</option>
+                  <option value="Missent / Wrong Unit">Missent / Wrong Unit</option>
+                  <option value="Needs Revision / Other">Needs Revision / Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- FROM (Auto-set) -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">FROM (Current Unit)</label>
+                <input
+                  id="route-from-unit"
+                  type="text"
+                  readonly
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-sm font-semibold text-slate-700 cursor-not-allowed"
+                />
+              </div>
+
+              <!-- SENDER (Last Name) -->
+              <div>
+                <label for="route-sender" class="block text-xs font-semibold text-slate-700 mb-1">
+                  SENDER (Last Name) <span class="text-red-500">*</span>
+                </label>
+                <input
+                  id="route-sender"
+                  type="text"
+                  required
+                  placeholder="e.g., Dela Cruz"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                />
+              </div>
+
+              <!-- FOR/TO Unit -->
+              <div>
+                <label id="route-to-unit-label" for="route-to-unit" class="block text-xs font-semibold text-slate-700 mb-1">
+                  FOR/TO (Destination Unit) <span class="text-red-500">*</span>
+                </label>
+                <select
+                  id="route-to-unit"
+                  required
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                ></select>
+              </div>
+
+              <!-- Recipient Last Name -->
+              <div>
+                <label for="route-recipient" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Recipient Last Name <span class="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <input
+                  id="route-recipient"
+                  type="text"
+                  placeholder="e.g., Santos"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                />
+              </div>
+
+              <!-- ACTION NO. -->
+              <div class="sm:col-span-2">
+                <label for="route-action-no" class="block text-xs font-semibold text-slate-700 mb-1">
+                  ACTION NO. (Official Action Requested) <span class="text-red-500">*</span>
+                </label>
+                <select
+                  id="route-action-no"
+                  required
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                ></select>
+              </div>
+
+              <!-- Date & Time -->
+              <div>
+                <label for="route-date" class="block text-xs font-semibold text-slate-700 mb-1">DATE <span class="text-red-500">*</span></label>
+                <input
+                  id="route-date"
+                  type="date"
+                  required
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                />
+              </div>
+              <div>
+                <label for="route-time" class="block text-xs font-semibold text-slate-700 mb-1">TIME <span class="text-red-500">*</span></label>
+                <input
+                  id="route-time"
+                  type="time"
+                  required
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                />
+              </div>
+            </div>
+
+            <!-- COMMENTS / REMARKS -->
+            <div>
+              <label for="route-remarks" class="block text-xs font-semibold text-slate-700 mb-1">
+                COMMENTS / REMARKS <span id="route-remarks-req" class="text-rose-600 hidden">* (Explain what needs to be fixed)</span>
+              </label>
+              <textarea
+                id="route-remarks"
+                rows="2"
+                placeholder="Enter routing instructions or remarks..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+              ></textarea>
+              <p class="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded-lg px-3 py-2 leading-relaxed">
+                <strong>Note:</strong> Do not annotate this form with actions such as APPROVAL, DISAPPROVAL, CONCURRENCE, or any similar remarks. All endorsements or decisions must be recorded through the prescribed channels.
+              </p>
+            </div>
+
+            <!-- Mark as Completed / Filed Toggle (hidden in Return mode) -->
+            <div id="route-completed-wrapper" class="flex items-center justify-between bg-emerald-50/70 border border-emerald-200/70 rounded-xl px-4 py-3">
+              <label for="route-mark-completed" class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input
+                  id="route-mark-completed"
+                  type="checkbox"
+                  class="w-4 h-4 rounded text-[#14532d] focus:ring-emerald-600 border-slate-300 cursor-pointer"
+                />
+                <span class="text-xs font-semibold text-[#14532d]">Mark document as Completed / Filed upon logging</span>
+              </label>
+            </div>
+
+            <div class="flex justify-end pt-1">
+              <button
+                id="btn-submit-route"
+                type="submit"
+                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#14532d] hover:bg-[#15803d] text-white shadow-sm transition cursor-pointer"
+              >
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span id="btn-submit-route-label">Log Routing Movement</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Completed Notice (shown instead of form when completed) -->
+        <div id="completed-notice" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center space-y-2">
+          <div class="w-10 h-10 rounded-full bg-emerald-100 text-[#14532d] flex items-center justify-center mx-auto">
+            <i data-lucide="check-check" class="w-5 h-5"></i>
+          </div>
+          <h4 class="text-sm font-bold text-[#14532d]">Document Completed &amp; Filed</h4>
+          <p class="text-xs text-emerald-800/80">This routing slip has been marked as completed. You can still print the official routing slip or reopen it if further routing is needed.</p>
+          <button
+            id="btn-reopen-doc"
+            type="button"
+            class="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-emerald-300 text-[#14532d] hover:bg-emerald-100/50 transition cursor-pointer"
+          >
+            <i data-lucide="unlock" class="w-3.5 h-3.5"></i>
+            <span>Reopen for Further Routing</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CREATE NEW ROUTING SLIP MODAL ==================== -->
+  <div id="new-doc-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
+    <div id="new-doc-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+
+    <div class="relative bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="file-plus-2" class="w-5 h-5 text-amber-300"></i>
+          <h2 class="text-base font-bold">Create New Digital Routing Slip</h2>
+        </div>
+        <button id="btn-close-new-modal" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Form -->
+      <form id="new-doc-form" class="p-6 space-y-4 overflow-y-auto">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label for="new-ref-no" class="block text-xs font-semibold text-slate-700 mb-1">
+              REFERENCE CONTROL NO. <span class="text-red-500">*</span>
+            </label>
+            <input
+              id="new-ref-no"
+              type="text"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-mono text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+            />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="new-subject" class="block text-xs font-semibold text-slate-700 mb-1">
+              SUBJECT <span class="text-red-500">*</span>
+            </label>
+            <input
+              id="new-subject"
+              type="text"
+              required
+              placeholder="e.g., Request for Approval of Regional Field Inspection Travel Order"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+            />
+          </div>
+
+          <div>
+            <label for="new-from-unit" class="block text-xs font-semibold text-slate-700 mb-1">
+              FROM (Originating Unit) <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="new-from-unit"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+            ></select>
+          </div>
+
+          <div>
+            <label for="new-sender" class="block text-xs font-semibold text-slate-700 mb-1">
+              SENDER (Last Name) <span class="text-red-500">*</span>
+            </label>
+            <input
+              id="new-sender"
+              type="text"
+              required
+              placeholder="e.g., Reyes"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+            />
+          </div>
+
+          <div>
+            <label for="new-to-unit" class="block text-xs font-semibold text-slate-700 mb-1">
+              FOR/TO (Destination Unit) <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="new-to-unit"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+            ></select>
+          </div>
+
+          <div>
+            <label for="new-recipient" class="block text-xs font-semibold text-slate-700 mb-1">
+              Recipient Last Name <span class="text-slate-400 font-normal">(Optional)</span>
+            </label>
+            <input
+              id="new-recipient"
+              type="text"
+              placeholder="e.g., Villanueva"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+            />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="new-action-no" class="block text-xs font-semibold text-slate-700 mb-1">
+              ACTION REQUESTED (1–16) <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="new-action-no"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+            ></select>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="new-remarks" class="block text-xs font-semibold text-slate-700 mb-1">COMMENTS / REMARKS</label>
+            <textarea
+              id="new-remarks"
+              rows="2"
+              placeholder="Initial routing notes..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+            ></textarea>
+            <p class="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded-lg px-3 py-2 leading-relaxed">
+              <strong>Note:</strong> Do not annotate this form with actions such as APPROVAL, DISAPPROVAL, CONCURRENCE, or any similar remarks. All endorsements or decisions must be recorded through the prescribed channels.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button
+            id="btn-cancel-new-modal"
+            type="button"
+            class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#14532d] hover:bg-[#15803d] text-white shadow-sm transition cursor-pointer"
+          >
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Create Routing Slip</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== PRINTABLE OFFICIAL ROUTING SLIP MODAL ==================== -->
+  <div id="print-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
+    <div id="print-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs no-print"></div>
+
+    <div class="relative bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Print Modal Toolbar (Hidden when printing) -->
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between flex-wrap gap-2 shrink-0 no-print">
+        <div class="flex items-center gap-2">
+          <i data-lucide="printer" class="w-4 h-4 text-amber-400"></i>
+          <span class="text-sm font-semibold">Official PCA Region X Routing Slip — Half A4 (210mm &times; 148mm)</span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <label
+            for="input-custom-bg"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
+            title="Optional: Load your exact PNG letterhead image as background"
+          >
+            <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Upload BG Image</span>
+          </label>
+          <input id="input-custom-bg" type="file" accept="image/*" class="hidden" />
+          <button
+            id="btn-reset-bg"
+            type="button"
+            class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/80 hover:bg-rose-500 text-white transition cursor-pointer"
+            title="Revert to built-in vector letterhead background"
+          >
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Reset BG</span>
+          </button>
+          <button
+            id="btn-copy-track-link"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
+            title="Copy direct roadmap URL encoded in the QR code"
+          >
+            <i data-lucide="link" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Copy QR Link</span>
+          </button>
+          <button
+            id="btn-print-now"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer"
+          >
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span>Print Half A4</span>
+          </button>
+          <button
+            id="btn-close-print"
+            type="button"
+            class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable Area (Exact Half A4 Bond Paper: 210mm x 148mm) -->
+      <div class="overflow-auto p-5 bg-slate-200 flex-1 flex flex-col items-center">
+        <div class="no-print mb-2 text-[11px] font-medium text-slate-600 flex items-center gap-1.5">
+          <i data-lucide="scissors" class="w-3.5 h-3.5 text-slate-500"></i>
+          <span>Formatted for <strong>Half A4 Bond Paper</strong> (210mm &times; 148mm). Local BG file: <code class="px-1 py-0.5 bg-slate-300/70 rounded font-mono text-[10px]">routing-bg.png</code> &bull; Enable "Background graphics" when printing.</span>
+        </div>
+
+        <div id="print-area" class="half-a4-sheet mx-auto px-7 py-4 border border-slate-300 shadow-md text-black flex flex-col justify-between">
+          <!-- Local / Custom Background Layer (Loads saved upload or routing-bg.png automatically) -->
+          <img
+            id="print-custom-bg-img"
+            alt="PCA Region X Letterhead Background"
+            class="hidden absolute inset-0 w-full h-full object-fill pointer-events-none z-0"
+          />
+
+          <!-- Built-in Vector Letterhead Background (Fallback if routing-bg.png is not in the folder) -->
+          <div id="print-vector-bg" class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+            <!-- Top-Left Layered Green & Gold Swoosh -->
+            <svg viewBox="0 0 360 110" preserveAspectRatio="none" class="absolute top-0 left-0 w-[86mm] h-[23mm]">
+              <path d="M0,0 L355,0 C255,34 125,22 0,108 Z" fill="#f59e0b" />
+              <path d="M0,0 L315,0 C220,25 110,16 0,72 Z" fill="#7cb342" />
+              <path d="M0,0 L245,0 C165,18 85,12 0,48 Z" fill="#14532d" />
+            </svg>
+
+            <!-- Bottom-Right Layered Green & Gold Swoosh -->
+            <svg viewBox="0 0 360 110" preserveAspectRatio="none" class="absolute bottom-0 right-0 w-[86mm] h-[22mm]">
+              <path d="M360,110 L5,110 C105,76 235,88 360,2 Z" fill="#f59e0b" />
+              <path d="M360,110 L45,110 C140,85 250,94 360,38 Z" fill="#7cb342" />
+              <path d="M360,110 L115,110 C195,92 275,98 360,62 Z" fill="#14532d" />
+              <path d="M360,110 L175,110 C240,98 300,102 360,82 Z" fill="#0f3d21" />
+            </svg>
+          </div>
+
+          <!-- Foreground Content Layer -->
+          <div class="relative z-10 flex flex-col h-full justify-between">
+            <!-- Official Header: Logos (Left) + Agency Title (Center) + QR Code (Right) -->
+            <div class="border-b-[1.5px] border-black pb-1.5 mb-1.5 flex items-center justify-between gap-2 pt-1.5">
+              <!-- Official Emblems Cluster (Acts as spacer when routing-bg.png is loaded so text won't overlap PNG logos) -->
+              <div id="print-vector-logos" class="shrink-0 min-w-[46mm] flex items-center gap-1.5 pl-1 pt-2">
+                <!-- Bagong Pilipinas Emblem -->
+                <svg viewBox="0 0 64 64" class="w-9 h-9">
+                  <circle cx="32" cy="30" r="19" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+                  <path d="M13,30 A19,19 0 0,0 51,30 L32,30 Z" fill="#1d4ed8" />
+                  <path d="M18,38 A19,19 0 0,0 49,33 L32,30 Z" fill="#dc2626" />
+                  <circle cx="32" cy="25" r="7" fill="#facc15" />
+                  <g stroke="#facc15" stroke-width="2" stroke-linecap="round">
+                    <line x1="32" y1="11" x2="32" y2="16" />
+                    <line x1="21" y1="16" x2="25" y2="20" />
+                    <line x1="43" y1="16" x2="39" y2="20" />
+                    <line x1="17" y1="25" x2="22" y2="25" />
+                    <line x1="47" y1="25" x2="42" y2="25" />
+                  </g>
+                  <text x="32" y="59" text-anchor="middle" font-size="6.2" font-weight="900" fill="#1e3a8a" font-family="Inter, sans-serif">BAGONG PILIPINAS</text>
+                </svg>
+
+                <!-- DA 1898 Emblem -->
+                <svg viewBox="0 0 56 56" class="w-8 h-8">
+                  <circle cx="28" cy="28" r="24" fill="#ffffff" stroke="#15803d" stroke-width="1.5" />
+                  <path d="M28,12 L28,44 M21,20 C21,32 28,36 28,44 M35,20 C35,32 28,36 28,44 M16,26 C18,35 24,38 28,44 M40,26 C38,35 32,38 28,44" stroke="#15803d" stroke-width="2" fill="none" stroke-linecap="round" />
+                  <circle cx="28" cy="14" r="2.2" fill="#eab308" />
+                  <circle cx="22" cy="18" r="2" fill="#eab308" />
+                  <circle cx="34" cy="18" r="2" fill="#eab308" />
+                  <text x="28" y="51" text-anchor="middle" font-size="6" font-weight="800" fill="#14532d" font-family="Inter, sans-serif">DA 1898</text>
+                </svg>
+
+                <!-- PCA Emblem (Half Yellow / Half Green Coconut) -->
+                <svg viewBox="0 0 48 48" class="w-7 h-7">
+                  <circle cx="24" cy="24" r="21" fill="#15803d" />
+                  <path d="M24,3 A21,21 0 0,0 24,45 Z" fill="#facc15" stroke="#14532d" stroke-width="1.5" />
+                  <path d="M24,10 A14,14 0 0,0 24,38 Z" fill="#ffffff" stroke="#14532d" stroke-width="1.2" />
+                  <line x1="24" y1="3" x2="24" y2="45" stroke="#14532d" stroke-width="1.5" />
+                </svg>
+              </div>
+
+              <!-- Official Agency Header Text -->
+              <div class="flex-1 text-center leading-tight">
+                <p class="text-[8.5px] font-semibold tracking-wide uppercase">Republic of the Philippines &bull; Department of Agriculture</p>
+                <p class="text-[11px] font-extrabold tracking-wide uppercase text-[#14532d]">Philippine Coconut Authority</p>
+                <p class="text-[9px] font-bold">Region X - Northern Mindanao</p>
+                <p class="text-[7.5px] text-slate-700">Zone 3, Poblacion, El Salvador City, Misamis Oriental, 9017 &bull; Tel.: (088) 851-9668 &bull; pca_regionx@pca.gov.ph</p>
+              </div>
+
+              <!-- QR Code Box for Direct Roadmap Redirect -->
+              <div class="shrink-0 flex flex-col items-center justify-center border border-black p-1 bg-white">
+                <div id="print-qr-code" class="w-[52px] h-[52px] flex items-center justify-center"></div>
+                <span class="text-[6.5px] font-extrabold uppercase tracking-tight mt-0.5 text-center leading-none">Scan Roadmap</span>
+              </div>
+            </div>
+
+            <!-- Title & Ref Info Compact Bar -->
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <h2 class="text-[11px] font-extrabold tracking-widest uppercase">ROUTING SLIP</h2>
+              <div class="text-[9px] flex items-center gap-3">
+                <span><strong>REF. CONTROL NO.:</strong> <span id="print-ref-no" class="font-mono font-bold"></span></span>
+                <span><strong>STATUS:</strong> <span id="print-status" class="font-bold uppercase"></span></span>
+              </div>
+            </div>
+
+            <div class="text-[9px] mb-1.5 border border-black px-2 py-1 bg-white/90">
+              <span class="font-bold">SUBJECT:</span>
+              <span id="print-subject" class="ml-1 font-medium"></span>
+            </div>
+
+            <!-- Official 7-Column Routing Table (Compact for Half A4) -->
+            <div class="flex-1 overflow-hidden">
+              <table class="w-full border-collapse border border-black text-[8px] bg-white/90">
+                <thead>
+                  <tr class="bg-slate-100/95 text-center font-bold leading-tight">
+                    <th class="border border-black p-1 w-[16%]">FROM<br /><span class="font-normal text-[7px]">(Unit &amp; Last Name)</span></th>
+                    <th class="border border-black p-1 w-[16%]">FOR/TO<br /><span class="font-normal text-[7px]">(Unit &amp; Last Name)</span></th>
+                    <th class="border border-black p-1 w-[10%]">DATE</th>
+                    <th class="border border-black p-1 w-[11%]">TIME &amp; DURATION</th>
+                    <th class="border border-black p-1 w-[13%]">SENDER<br /><span class="font-normal text-[7px]">(Signature)</span></th>
+                    <th class="border border-black p-1 w-[6%]">ACT.<br />NO.</th>
+                    <th class="border border-black p-1 w-[28%]">COMMENTS/REMARKS</th>
+                  </tr>
+                </thead>
+                <tbody id="print-table-body">
+                  <!-- Populated dynamically + blank continuation rows -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Action Requested Legend (1-16) + Official Note -->
+            <div class="mt-1.5 space-y-1">
+              <div class="border border-black px-2 py-1 bg-white/90">
+                <p class="text-[7.5px] font-bold uppercase mb-0.5">ACTION REQUESTED:</p>
+                <div id="print-actions-legend" class="grid grid-cols-4 gap-x-2 gap-y-0 text-[7.2px] leading-tight">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+
+              <!-- Official Note -->
+              <p class="text-[7px] italic leading-tight text-slate-800 pr-24">
+                <strong>Note:</strong> Do not annotate this form with actions such as APPROVAL, DISAPPROVAL, CONCURRENCE, or any similar remarks. All endorsements or decisions must be recorded through the prescribed channels.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOM CONFIRMATION MODAL (Reset Sample Data) ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs" id="confirm-backdrop"></div>
+    <div class="relative bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Reset Sample Data?</h3>
+          <p class="text-xs text-slate-500 mt-0.5">This will restore the 4 default sample documents and clear any custom entries.</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btn-cancel-confirm" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+          Cancel
+        </button>
+        <button id="btn-proceed-reset" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white transition cursor-pointer">
+          Yes, Reset Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & OFFICIAL PCA REGION X CONFIGURATION
+    // =========================================================================
+    const STORAGE_KEY = 'pca_r10_routing_docs_v2';
+
+    const UNITS = [
+      { id: 'ORM', name: 'ORM (Office of Regional Manager)', short: 'ORM', color: 'bg-emerald-100 text-emerald-900 border-emerald-200' },
+      { id: 'Technical Unit', name: 'Technical Unit', short: 'Technical Unit', color: 'bg-teal-100 text-teal-900 border-teal-200' },
+      { id: 'AU', name: 'AU (Administrative Unit)', short: 'AU', color: 'bg-blue-100 text-blue-900 border-blue-200' },
+      { id: 'FU', name: 'FU (Accounting Unit)', short: 'FU', color: 'bg-amber-100 text-amber-900 border-amber-200' },
+      { id: 'Disbursing', name: 'Disbursing', short: 'Disbursing', color: 'bg-purple-100 text-purple-900 border-purple-200' },
+      { id: 'CPRO', name: 'CPRO (Regulatory)', short: 'CPRO', color: 'bg-rose-100 text-rose-900 border-rose-200' },
+    ];
+
+    const ACTIONS = [
+      { no: 1, label: 'Approval/Signature' },
+      { no: 2, label: 'Appropriate Action' },
+      { no: 3, label: 'Comment/Recommendation' },
+      { no: 4, label: 'Information/Reference' },
+      { no: 5, label: 'Reply Directly to the Writer' },
+      { no: 6, label: 'Reply for Signature Of' },
+      { no: 7, label: 'Report Due' },
+      { no: 8, label: 'Rewrite/Redraft' },
+      { no: 9, label: 'Study/Investigate' },
+      { no: 10, label: 'See Me/Call Me' },
+      { no: 11, label: 'File' },
+      { no: 12, label: 'Missent/Re-route' },
+      { no: 13, label: 'See Comment/Remarks' },
+      { no: 14, label: 'Notation & Return' },
+      { no: 15, label: 'Notation & Forward To' },
+      { no: 16, label: 'Dispatch to Addressee' },
+    ];
+
+    // Pre-populated realistic sample documents across PCA Region X units
+    const DEFAULT_SAMPLE_DOCS = [
+      {
+        id: 'doc-1',
+        refNo: 'PCA-R10-2026-001',
+        subject: 'Regional Travel Order — Field Monitoring of Coconut Seedlings in Bukidnon & Misamis Oriental',
+        status: 'IN_PROGRESS',
+        currentUnit: 'ORM',
+        createdAt: '2026-12-10T08:30:00',
+        history: [
+          {
+            type: 'forward',
+            fromUnit: 'Technical Unit',
+            fromPerson: 'Mendoza',
+            toUnit: 'AU',
+            toPerson: 'Bautista',
+            date: '2026-12-10',
+            time: '08:30',
+            sender: 'Mendoza',
+            actionNo: 2,
+            remarks: 'Submitted itinerary and list of field personnel for administrative verification.',
+          },
+          {
+            type: 'return',
+            returnReason: 'Missing Signature / Initial',
+            fromUnit: 'AU',
+            fromPerson: 'Bautista',
+            toUnit: 'Technical Unit',
+            toPerson: 'Mendoza',
+            date: '2026-12-10',
+            time: '15:10',
+            sender: 'Bautista',
+            actionNo: 14,
+            remarks: 'Returned to Technical Unit: Missing Division Chief initial on Page 2 itinerary.',
+          },
+          {
+            type: 'resubmit',
+            fromUnit: 'Technical Unit',
+            fromPerson: 'Mendoza',
+            toUnit: 'AU',
+            toPerson: 'Bautista',
+            date: '2026-12-11',
+            time: '09:05',
+            sender: 'Mendoza',
+            actionNo: 2,
+            remarks: 'Resubmitted with complete Division Chief initial and updated vehicle request.',
+          },
+          {
+            type: 'forward',
+            fromUnit: 'AU',
+            fromPerson: 'Bautista',
+            toUnit: 'ORM',
+            toPerson: 'Villanueva',
+            date: '2026-12-11',
+            time: '14:15',
+            sender: 'Bautista',
+            actionNo: 1,
+            remarks: 'Verified travel dates and vehicle assignment. Forwarded to ORM for signature.',
+          },
+        ],
+      },
+      {
+        id: 'doc-2',
+        refNo: 'PCA-R10-2026-002',
+        subject: 'Disbursement Voucher — Monthly Regional Office Electricity & Water Utilities (November 2026)',
+        status: 'RETURNED',
+        currentUnit: 'AU',
+        createdAt: '2026-12-09T09:10:00',
+        history: [
+          {
+            type: 'forward',
+            fromUnit: 'AU',
+            fromPerson: 'Ramos',
+            toUnit: 'FU',
+            toPerson: 'Castro',
+            date: '2026-12-09',
+            time: '09:10',
+            sender: 'Ramos',
+            actionNo: 2,
+            remarks: 'Attached original billing statements and ORS for accounting review.',
+          },
+          {
+            type: 'return',
+            returnReason: 'Wrong Computation / Amount',
+            fromUnit: 'FU',
+            fromPerson: 'Castro',
+            toUnit: 'AU',
+            toPerson: 'Ramos',
+            date: '2026-12-12',
+            time: '11:25',
+            sender: 'Castro',
+            actionNo: 8,
+            remarks: 'Discrepancy of Php 1,420.50 between ORS total and MORESCO electric bill. Please recompute DV and attach certified true copy of previous receipt.',
+          },
+        ],
+      },
+      {
+        id: 'doc-3',
+        refNo: 'PCA-R10-2026-003',
+        subject: 'Q4 Coconut Nursery Accomplishment & Seednut Distribution Technical Report',
+        status: 'IN_PROGRESS',
+        currentUnit: 'Technical Unit',
+        createdAt: '2026-12-13T10:05:00',
+        history: [
+          {
+            type: 'forward',
+            fromUnit: 'ORM',
+            fromPerson: 'Villanueva',
+            toUnit: 'Technical Unit',
+            toPerson: 'Mendoza',
+            date: '2026-12-13',
+            time: '10:05',
+            sender: 'Villanueva',
+            actionNo: 3,
+            remarks: 'Please consolidate provincial nursery figures from Lanao del Norte and Camiguin.',
+          },
+        ],
+      },
+      {
+        id: 'doc-4',
+        refNo: 'PCA-R10-2026-004',
+        subject: 'Application for Renewal of Copra & Coconut Oil Exporter Regulatory Permit — Cagayan de Oro Port',
+        status: 'COMPLETED',
+        currentUnit: 'CPRO',
+        createdAt: '2026-12-05T13:20:00',
+        history: [
+          {
+            type: 'forward',
+            fromUnit: 'CPRO',
+            fromPerson: 'Navarro',
+            toUnit: 'FU',
+            toPerson: 'Castro',
+            date: '2026-12-05',
+            time: '13:20',
+            sender: 'Navarro',
+            actionNo: 2,
+            remarks: 'For verification of official receipt and regulatory fee assessment.',
+          },
+          {
+            type: 'forward',
+            fromUnit: 'FU',
+            fromPerson: 'Castro',
+            toUnit: 'ORM',
+            toPerson: 'Villanueva',
+            date: '2026-12-06',
+            time: '10:45',
+            sender: 'Castro',
+            actionNo: 1,
+            remarks: 'Payment verified. Forwarded to ORM for permit issuance signature.',
+          },
+          {
+            type: 'forward',
+            fromUnit: 'ORM',
+            fromPerson: 'Villanueva',
+            toUnit: 'CPRO',
+            toPerson: 'Navarro',
+            date: '2026-12-08',
+            time: '16:00',
+            sender: 'Villanueva',
+            actionNo: 16,
+            remarks: 'Signed permit returned to CPRO for release to applicant and filing.',
+          },
+        ],
+      },
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let documents = [];
+    let activeUnitFilter = 'ALL';
+    let activeStatusFilter = 'ALL';
+    let searchQuery = '';
+    let selectedDocId = null;
+    let routeFormMode = 'forward'; // 'forward' | 'return'
+    let selectedAuditIndex = null;
+
+    // =========================================================================
+    // 3. HELPER FUNCTIONS
+    // =========================================================================
+    function loadDocuments() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            documents = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to read from localStorage:', e);
+      }
+      documents = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_DOCS));
+      saveDocuments();
+    }
+
+    function saveDocuments() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+      } catch (e) {
+        console.error('Failed to save to localStorage:', e);
+      }
+    }
+
+    function getUnitInfo(unitId) {
+      return UNITS.find((u) => u.id === unitId) || { id: unitId, name: unitId, short: unitId, color: 'bg-slate-100 text-slate-800 border-slate-200' };
+    }
+
+    function getActionLabel(actionNo) {
+      const found = ACTIONS.find((a) => a.no === Number(actionNo));
+      return found ? `${found.no} - ${found.label}` : `Action #${actionNo}`;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function formatDisplayTime(timeStr) {
+      if (!timeStr) return '';
+      const [hStr, mStr] = timeStr.split(':');
+      let h = parseInt(hStr, 10);
+      if (isNaN(h)) return timeStr;
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${h}:${mStr} ${ampm}`;
+    }
+
+    function formatDisplayDate(dateStr) {
+      if (!dateStr) return '';
+      const d = new Date(dateStr + 'T00:00:00');
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function parseEntryDateTime(dateStr, timeStr) {
+      if (!dateStr) return new Date();
+      const safeTime = timeStr && timeStr.includes(':') ? timeStr : '00:00';
+      const parsed = new Date(`${dateStr}T${safeTime}:00`);
+      return isNaN(parsed.getTime()) ? new Date() : parsed;
+    }
+
+    function formatDurationMs(ms) {
+      if (isNaN(ms) || ms <= 0) return '< 1 min';
+      const totalMinutes = Math.floor(ms / 60000);
+      if (totalMinutes < 1) return '< 1 min';
+      const days = Math.floor(totalMinutes / (60 * 24));
+      const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+      const mins = totalMinutes % 60;
+
+      if (days > 0) {
+        return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+      }
+      if (hours > 0) {
+        return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+      }
+      return `${mins}m`;
+    }
+
+    function getDurationBadgeStyle(ms, isCompleted) {
+      if (isCompleted) {
+        return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      }
+      const hours = ms / (1000 * 60 * 60);
+      if (hours >= 72) {
+        return 'bg-rose-50 text-rose-700 border-rose-200';
+      }
+      if (hours >= 24) {
+        return 'bg-amber-50 text-amber-800 border-amber-200';
+      }
+      return 'bg-sky-50 text-sky-800 border-sky-200';
+    }
+
+    function getDocumentDurationInfo(doc) {
+      if (!doc.history || doc.history.length === 0) {
+        return { ms: 0, text: '< 1 min', label: 'At unit' };
+      }
+      const firstEntry = doc.history[0];
+      const lastEntry = doc.history[doc.history.length - 1];
+      const firstTime = parseEntryDateTime(firstEntry.date, firstEntry.time).getTime();
+      const lastTime = parseEntryDateTime(lastEntry.date, lastEntry.time).getTime();
+
+      if (doc.status === 'COMPLETED') {
+        const totalMs = Math.max(0, lastTime - firstTime);
+        return { ms: totalMs, text: formatDurationMs(totalMs), label: 'Total turnaround' };
+      }
+      const elapsedMs = Math.max(0, Date.now() - lastTime);
+      return { ms: elapsedMs, text: formatDurationMs(elapsedMs), label: 'At current unit' };
+    }
+
+    function buildRoadmapTrackUrl(refNo) {
+      const baseUrl = window.location.href.split('?')[0].split('#')[0];
+      return `${baseUrl}?track=${encodeURIComponent(refNo)}#track=${encodeURIComponent(refNo)}`;
+    }
+
+    function copyTextFallback(text) {
+      const tempInput = document.createElement('textarea');
+      tempInput.value = text;
+      tempInput.style.position = 'fixed';
+      tempInput.style.opacity = '0';
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast('Roadmap QR link copied to clipboard!');
+      } catch (err) {
+        showToast('Unable to copy link automatically.', 'warning');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    function handleDeepLinkTrack() {
+      const params = new URLSearchParams(window.location.search);
+      let trackRef = params.get('track');
+      if (!trackRef && window.location.hash && window.location.hash.startsWith('#track=')) {
+        trackRef = decodeURIComponent(window.location.hash.replace('#track=', ''));
+      }
+      if (!trackRef) return;
+
+      const foundDoc = documents.find(
+        (d) => d.refNo.toLowerCase() === trackRef.trim().toLowerCase() || d.id === trackRef.trim()
+      );
+      if (foundDoc) {
+        openTrackerModal(foundDoc.id);
+        showToast(`QR Redirect: Viewing live roadmap for ${foundDoc.refNo}`);
+      } else {
+        showToast(`Document "${trackRef}" not found in registry.`, 'warning');
+      }
+    }
+
+    function getCurrentDateInput() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getCurrentTimeInput() {
+      const now = new Date();
+      const h = String(now.getHours()).padStart(2, '0');
+      const m = String(now.getMinutes()).padStart(2, '0');
+      return `${h}:${m}`;
+    }
+
+    function generateNextRefNo() {
+      const year = new Date().getFullYear();
+      let maxNum = 0;
+      documents.forEach((doc) => {
+        const match = doc.refNo.match(/(\d+)$/);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (num > maxNum) maxNum = num;
+        }
+      });
+      return `PCA-R10-${year}-${String(maxNum + 1).padStart(3, '0')}`;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'success' ? 'bg-[#14532d] text-white' : 'bg-amber-600 text-white';
+      toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all duration-300 translate-y-2 opacity-0`;
+      toast.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle' : 'info'}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons({ nodes: [toast] });
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 4. POPULATE STATIC DROPDOWNS & LEGEND
+    // =========================================================================
+    function populateSelectOptions() {
+      const unitSelectIds = ['route-to-unit', 'new-from-unit', 'new-to-unit'];
+      unitSelectIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = UNITS.map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`).join('');
+      });
+
+      const actionSelectIds = ['route-action-no', 'new-action-no'];
+      actionSelectIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = ACTIONS.map((a) => `<option value="${a.no}">${a.no} - ${escapeHtml(a.label)}</option>`).join('');
+      });
+
+      // Print Legend
+      const legendEl = document.getElementById('print-actions-legend');
+      if (legendEl) {
+        legendEl.innerHTML = ACTIONS.map(
+          (a) => `<div class="flex gap-1"><span class="font-bold w-4 shrink-0">${a.no}</span><span>${escapeHtml(a.label)}</span></div>`
+        ).join('');
+      }
+    }
+
+    // =========================================================================
+    // 5. RENDER DASHBOARD (KPIs, UNIT PILLS, DOCUMENT LIST)
+    // =========================================================================
+    function renderKPIs() {
+      const total = documents.length;
+      const active = documents.filter((d) => d.status === 'IN_PROGRESS').length;
+      const returned = documents.filter((d) => d.status === 'RETURNED').length;
+      const completed = documents.filter((d) => d.status === 'COMPLETED').length;
+
+      document.getElementById('kpi-total').textContent = total;
+      document.getElementById('kpi-active').textContent = active;
+      document.getElementById('kpi-returned').textContent = returned;
+      document.getElementById('kpi-completed').textContent = completed;
+    }
+
+    function renderUnitFilterPills() {
+      const container = document.getElementById('unit-filter-pills');
+      const totalActive = documents.filter((d) => d.status !== 'COMPLETED').length;
+
+      let html = `
+        <button
+          type="button"
+          data-unit="ALL"
+          class="unit-pill inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+            activeUnitFilter === 'ALL'
+              ? 'bg-[#14532d] text-white border-[#14532d] shadow-sm'
+              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+          }"
+        >
+          <span>All Units</span>
+          <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+            activeUnitFilter === 'ALL' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+          }">${totalActive}</span>
+        </button>
+      `;
+
+      UNITS.forEach((unit) => {
+        const count = documents.filter((d) => d.status !== 'COMPLETED' && d.currentUnit === unit.id).length;
+        const isSelected = activeUnitFilter === unit.id;
+        html += `
+          <button
+            type="button"
+            data-unit="${escapeHtml(unit.id)}"
+            class="unit-pill inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+              isSelected
+                ? 'bg-[#14532d] text-white border-[#14532d] shadow-sm'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50/60 hover:border-emerald-300'
+            }"
+          >
+            <span>${escapeHtml(unit.name)}</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+              isSelected
+                ? 'bg-amber-400 text-slate-950'
+                : count > 0
+                ? 'bg-emerald-100 text-emerald-800'
+                : 'bg-slate-100 text-slate-500'
+            }">${count}</span>
+          </button>
+        `;
+      });
+
+      container.innerHTML = html;
+
+      container.querySelectorAll('.unit-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeUnitFilter = btn.getAttribute('data-unit');
+          renderDashboard();
+        });
+      });
+    }
+
+    function getFilteredDocuments() {
+      const q = searchQuery.trim().toLowerCase();
+      return documents.filter((doc) => {
+        if (activeUnitFilter !== 'ALL' && doc.currentUnit !== activeUnitFilter) return false;
+        if (activeStatusFilter === 'IN_PROGRESS' && doc.status !== 'IN_PROGRESS') return false;
+        if (activeStatusFilter === 'RETURNED' && doc.status !== 'RETURNED') return false;
+        if (activeStatusFilter === 'COMPLETED' && doc.status !== 'COMPLETED') return false;
+
+        if (q) {
+          const inRef = doc.refNo.toLowerCase().includes(q);
+          const inSubj = doc.subject.toLowerCase().includes(q);
+          const inSenders = doc.history.some(
+            (h) =>
+              (h.sender && h.sender.toLowerCase().includes(q)) ||
+              (h.fromPerson && h.fromPerson.toLowerCase().includes(q)) ||
+              (h.toPerson && h.toPerson.toLowerCase().includes(q))
+          );
+          if (!inRef && !inSubj && !inSenders) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderDocumentList() {
+      const filtered = getFilteredDocuments();
+      const tbody = document.getElementById('doc-table-body');
+      const mobileList = document.getElementById('doc-mobile-list');
+      const emptyState = document.getElementById('empty-state');
+      const countBadge = document.getElementById('results-count');
+
+      countBadge.textContent = `${filtered.length} ${filtered.length === 1 ? 'document' : 'documents'}`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        mobileList.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      // Desktop Table Rows
+      tbody.innerHTML = filtered
+        .map((doc) => {
+          const lastEntry = doc.history[doc.history.length - 1];
+          const unitInfo = getUnitInfo(doc.currentUnit);
+          const isCompleted = doc.status === 'COMPLETED';
+          const isReturned = doc.status === 'RETURNED';
+          const dur = getDocumentDurationInfo(doc);
+          const durClass = getDurationBadgeStyle(dur.ms, isCompleted);
+
+          const statusBadgeHtml = isCompleted
+            ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-[#14532d]"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>Completed / Filed</span>'
+            : isReturned
+            ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 border border-rose-200"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i>Returned (For Correction)</span>'
+            : '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800"><i data-lucide="clock" class="w-3.5 h-3.5"></i>In Progress</span>';
+
+          return `
+            <tr data-doc-id="${escapeHtml(doc.id)}" class="doc-row hover:bg-emerald-50/40 transition cursor-pointer group ${isReturned ? 'bg-rose-50/30' : ''}">
+              <td class="py-4 px-5 whitespace-nowrap">
+                <span class="font-mono text-xs font-bold text-[#14532d] bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg">
+                  ${escapeHtml(doc.refNo)}
+                </span>
+              </td>
+              <td class="py-4 px-4 max-w-xs">
+                <p class="font-semibold text-slate-900 line-clamp-2 group-hover:text-[#14532d] transition">${escapeHtml(doc.subject)}</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">${doc.history.length} routing ${doc.history.length === 1 ? 'step' : 'steps'}</p>
+              </td>
+              <td class="py-4 px-4 whitespace-nowrap">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${unitInfo.color}">
+                  ${!isCompleted ? '<span class="w-1.5 h-1.5 rounded-full bg-current animate-pulse"></span>' : ''}
+                  ${escapeHtml(unitInfo.short)}
+                </span>
+              </td>
+              <td class="py-4 px-4 whitespace-nowrap">
+                <div class="inline-flex flex-col items-start gap-0.5">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold border ${durClass}">
+                    <i data-lucide="hourglass" class="w-3 h-3"></i>
+                    ${escapeHtml(dur.text)}
+                  </span>
+                  <span class="text-[10px] text-slate-400 font-medium">${escapeHtml(dur.label)}</span>
+                </div>
+              </td>
+              <td class="py-4 px-4 whitespace-nowrap">
+                ${statusBadgeHtml}
+              </td>
+              <td class="py-4 px-4">
+                <span class="text-xs font-medium text-slate-700">${escapeHtml(getActionLabel(lastEntry.actionNo))}</span>
+              </td>
+              <td class="py-4 px-4 whitespace-nowrap text-xs text-slate-500">
+                <div class="font-medium text-slate-700">${escapeHtml(formatDisplayDate(lastEntry.date))}</div>
+                <div>${escapeHtml(formatDisplayTime(lastEntry.time))}</div>
+              </td>
+              <td class="py-4 px-5 text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 group-hover:bg-[#14532d] group-hover:text-white transition"
+                >
+                  <span>Roadmap</span>
+                  <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      // Mobile Card List
+      mobileList.innerHTML = filtered
+        .map((doc) => {
+          const lastEntry = doc.history[doc.history.length - 1];
+          const unitInfo = getUnitInfo(doc.currentUnit);
+          const isCompleted = doc.status === 'COMPLETED';
+          const isReturned = doc.status === 'RETURNED';
+          const dur = getDocumentDurationInfo(doc);
+          const durClass = getDurationBadgeStyle(dur.ms, isCompleted);
+
+          return `
+            <div data-doc-id="${escapeHtml(doc.id)}" class="doc-row p-4 hover:bg-emerald-50/40 transition cursor-pointer space-y-2.5 ${isReturned ? 'bg-rose-50/30' : ''}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-bold text-[#14532d] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                  ${escapeHtml(doc.refNo)}
+                </span>
+                ${
+                  isCompleted
+                    ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-[#14532d]">Completed / Filed</span>'
+                    : isReturned
+                    ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">Returned (May Mali)</span>'
+                    : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">In Progress</span>'
+                }
+              </div>
+              <p class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(doc.subject)}</p>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold border ${unitInfo.color}">
+                    <i data-lucide="map-pin" class="w-3 h-3"></i>
+                    ${escapeHtml(unitInfo.short)}
+                  </span>
+                  <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border ${durClass}">
+                    <i data-lucide="hourglass" class="w-3 h-3"></i>
+                    ${escapeHtml(dur.text)}
+                  </span>
+                </div>
+                <span class="text-slate-500">${escapeHtml(formatDisplayDate(lastEntry.date))} &bull; ${escapeHtml(formatDisplayTime(lastEntry.time))}</span>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      // Attach click listeners
+      document.querySelectorAll('.doc-row').forEach((row) => {
+        row.addEventListener('click', () => {
+          const id = row.getAttribute('data-doc-id');
+          openTrackerModal(id);
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    function renderDashboard() {
+      renderKPIs();
+      renderUnitFilterPills();
+      renderDocumentList();
+    }
+
+    // =========================================================================
+    // 6. DOCUMENT TRACKER & INTERACTIVE METRO VISUAL ROADMAP
+    // =========================================================================
+    function getStepDwellMs(doc, stepIndex) {
+      const step = doc.history[stepIndex];
+      if (!step) return 0;
+      const startMs = parseEntryDateTime(step.date, step.time).getTime();
+      const nextStep = doc.history[stepIndex + 1];
+      if (nextStep) {
+        const endMs = parseEntryDateTime(nextStep.date, nextStep.time).getTime();
+        return Math.max(0, endMs - startMs);
+      }
+      if (doc.status === 'COMPLETED') {
+        return 0;
+      }
+      return Math.max(0, Date.now() - startMs);
+    }
+
+    function computeUnitTimeBreakdown(doc) {
+      const totals = new Map();
+      doc.history.forEach((step, idx) => {
+        const dwellMs = getStepDwellMs(doc, idx);
+        const prev = totals.get(step.toUnit) || { unitId: step.toUnit, ms: 0, visits: 0, isCurrent: false };
+        prev.ms += dwellMs;
+        prev.visits += 1;
+        if (idx === doc.history.length - 1 && doc.status !== 'COMPLETED') {
+          prev.isCurrent = true;
+        }
+        totals.set(step.toUnit, prev);
+      });
+      return Array.from(totals.values());
+    }
+
+    function setRouteFormMode(mode, doc) {
+      routeFormMode = mode;
+      const isReturnedDoc = doc && doc.status === 'RETURNED';
+      const tabForward = document.getElementById('tab-mode-forward');
+      const tabReturn = document.getElementById('tab-mode-return');
+      const extraReturn = document.getElementById('return-extra-fields');
+      const completedWrap = document.getElementById('route-completed-wrapper');
+      const remarksEl = document.getElementById('route-remarks');
+      const remarksReq = document.getElementById('route-remarks-req');
+      const submitBtn = document.getElementById('btn-submit-route');
+      const submitLabel = document.getElementById('btn-submit-route-label');
+      const toLabel = document.getElementById('route-to-unit-label');
+      const modeHint = document.getElementById('route-mode-hint');
+
+      if (mode === 'return') {
+        tabForward.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:bg-slate-200/70';
+        tabReturn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer bg-rose-600 text-white shadow-xs';
+        extraReturn.classList.remove('hidden');
+        completedWrap.classList.add('hidden');
+        remarksEl.required = true;
+        remarksEl.placeholder = 'Explain specifically what error needs to be fixed before resubmission...';
+        remarksReq.classList.remove('hidden');
+        toLabel.innerHTML = 'RETURN TO (Previous / Target Unit) <span class="text-rose-600">*</span>';
+        modeHint.textContent = 'Bounce back for correction';
+        submitBtn.className = 'inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition cursor-pointer';
+        submitLabel.textContent = 'Return Document (May Mali)';
+
+        // Default destination to previous sender unit if available
+        if (doc && doc.history.length > 0) {
+          const lastEntry = doc.history[doc.history.length - 1];
+          document.getElementById('route-to-unit').value = lastEntry.fromUnit;
+          document.getElementById('route-recipient').value = lastEntry.sender || '';
+        }
+        // Auto-suggest official Action No. 14 (Notation & Return)
+        document.getElementById('route-action-no').value = '14';
+      } else {
+        tabForward.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer bg-[#14532d] text-white shadow-xs';
+        tabReturn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer text-rose-700 hover:bg-rose-50';
+        extraReturn.classList.add('hidden');
+        completedWrap.classList.remove('hidden');
+        remarksEl.required = false;
+        remarksEl.placeholder = isReturnedDoc ? 'Describe the corrections made...' : 'Enter routing instructions or remarks...';
+        remarksReq.classList.add('hidden');
+        toLabel.innerHTML = 'FOR/TO (Destination Unit) <span class="text-red-500">*</span>';
+        modeHint.textContent = isReturnedDoc ? 'Resubmit corrected document' : 'Log next movement';
+        submitBtn.className = 'inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#14532d] hover:bg-[#15803d] text-white shadow-sm transition cursor-pointer';
+        submitLabel.textContent = isReturnedDoc ? 'Resubmit / Forward Corrected' : 'Log Routing Movement';
+
+        if (doc) {
+          const lastEntry = doc.history[doc.history.length - 1];
+          const defaultNext = isReturnedDoc && lastEntry ? lastEntry.fromUnit : (UNITS.find((u) => u.id !== doc.currentUnit) || UNITS[0]).id;
+          document.getElementById('route-to-unit').value = defaultNext;
+          document.getElementById('route-recipient').value = '';
+        }
+        document.getElementById('route-action-no').value = '2';
+      }
+      lucide.createIcons();
+    }
+
+    function renderMetroRoadmapAndAudit(doc) {
+      const isCompleted = doc.status === 'COMPLETED';
+      const isReturned = doc.status === 'RETURNED';
+      const metroEl = document.getElementById('roadmap-metro-track');
+      const auditEl = document.getElementById('roadmap-audit-list');
+
+      // Build stations array: Origin station + each history movement's destination
+      const stations = [];
+      if (doc.history.length > 0) {
+        stations.push({
+          unitId: doc.history[0].fromUnit,
+          label: 'Origin',
+          stepIndex: 0,
+          isOrigin: true,
+          incomingType: 'origin',
+        });
+        doc.history.forEach((h, idx) => {
+          stations.push({
+            unitId: h.toUnit,
+            label: h.type === 'return' ? 'Returned' : h.type === 'resubmit' ? 'Resubmitted' : `Step ${idx + 1}`,
+            stepIndex: idx,
+            isOrigin: false,
+            incomingType: h.type || 'forward',
+            entry: h,
+          });
+        });
+      }
+
+      if (selectedAuditIndex === null || selectedAuditIndex >= doc.history.length) {
+        selectedAuditIndex = doc.history.length - 1;
+      }
+
+      // Render Metro Horizontal Stepper
+      let metroHtml = '<div class="inline-flex items-center min-w-full gap-0">';
+      stations.forEach((st, idx) => {
+        const isLast = idx === stations.length - 1;
+        const u = getUnitInfo(st.unitId);
+        const isSelected = st.stepIndex === selectedAuditIndex;
+
+        // Connector before station (except origin)
+        if (idx > 0) {
+          const isReturnLink = st.incomingType === 'return';
+          const isResubmitLink = st.incomingType === 'resubmit';
+          // Time elapsed from the previous movement before being sent to this next unit
+          let transitBadge = '';
+          if (st.stepIndex > 0) {
+            const prevStep = doc.history[st.stepIndex - 1];
+            const prevMs = parseEntryDateTime(prevStep.date, prevStep.time).getTime();
+            const currMs = parseEntryDateTime(st.entry.date, st.entry.time).getTime();
+            const gapMs = Math.max(0, currMs - prevMs);
+            transitBadge = `<span class="text-[9px] font-bold text-slate-500 mt-1 whitespace-nowrap flex items-center gap-0.5"><i data-lucide="clock" class="w-2.5 h-2.5"></i>+${escapeHtml(formatDurationMs(gapMs))}</span>`;
+          } else {
+            transitBadge = `<span class="text-[9px] font-semibold text-slate-400 mt-1 whitespace-nowrap">Initial Send</span>`;
+          }
+
+          metroHtml += `
+            <div class="flex flex-col items-center justify-center px-1 min-w-[100px] sm:min-w-[118px]">
+              ${
+                isReturnLink
+                  ? `<span class="text-[9px] font-extrabold uppercase tracking-wider text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-md mb-1 whitespace-nowrap">RETURNED (MAY MALI)</span>
+                     <div class="w-full flex items-center">
+                       <div class="flex-1 border-t-2 border-dashed border-rose-500"></div>
+                       <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-rose-600 -ml-1"></i>
+                     </div>`
+                  : isResubmitLink
+                  ? `<span class="text-[9px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md mb-1 whitespace-nowrap">CORRECTED</span>
+                     <div class="w-full flex items-center">
+                       <div class="flex-1 h-0.5 bg-emerald-600"></div>
+                       <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-emerald-600 -ml-1"></i>
+                     </div>`
+                  : `<div class="w-full flex items-center mt-4">
+                       <div class="flex-1 h-0.5 bg-emerald-400"></div>
+                       <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-emerald-600 -ml-1"></i>
+                     </div>`
+              }
+              ${transitBadge}
+            </div>
+          `;
+        }
+
+        // Determine Station Node Style
+        let circleClass = 'bg-emerald-600 text-white border-emerald-700';
+        let iconName = 'check';
+        let floatingBadge = '';
+
+        // Calculate dwell duration at this station (each next unit sent to)
+        let stationDurationText = '';
+        let stationDurationClass = 'bg-slate-100 text-slate-600 border-slate-200';
+        if (!st.isOrigin && st.entry) {
+          const dwellMs = getStepDwellMs(doc, st.stepIndex);
+          const nextEntry = doc.history[st.stepIndex + 1];
+          if (nextEntry) {
+            stationDurationText = `Stayed: ${formatDurationMs(dwellMs)}`;
+            stationDurationClass = getDurationBadgeStyle(dwellMs, false);
+          } else if (isLast && !isCompleted) {
+            stationDurationText = `Here: ${formatDurationMs(dwellMs)}`;
+            stationDurationClass = getDurationBadgeStyle(dwellMs, false);
+          } else if (isLast && isCompleted) {
+            stationDurationText = 'Filed / Done';
+            stationDurationClass = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+          }
+        }
+
+        if (isLast && isCompleted) {
+          circleClass = 'bg-sky-600 text-white border-sky-700 ring-4 ring-sky-100';
+          iconName = 'archive';
+          floatingBadge = '<span class="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-sky-600 text-white shadow-xs">FILED / DONE</span>';
+        } else if (isLast && isReturned) {
+          circleClass = 'bg-rose-600 text-white border-rose-700 ring-4 ring-rose-200 animate-pulse';
+          iconName = 'undo-2';
+          floatingBadge = '<span class="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-rose-600 text-white shadow-xs">FOR CORRECTION</span>';
+        } else if (isLast) {
+          circleClass = 'bg-amber-500 text-slate-950 border-amber-600 ring-4 ring-amber-200';
+          iconName = 'map-pin';
+          floatingBadge = '<span class="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500 text-slate-950 shadow-xs">CURRENTLY HERE</span>';
+        } else if (st.incomingType === 'return') {
+          circleClass = 'bg-rose-600 text-white border-rose-700';
+          iconName = 'undo-2';
+        }
+
+        metroHtml += `
+          <button
+            type="button"
+            data-audit-idx="${st.stepIndex}"
+            class="metro-node-btn relative flex flex-col items-center group cursor-pointer px-1.5 focus:outline-none"
+          >
+            ${floatingBadge}
+            <div class="w-11 h-11 rounded-full border-2 flex items-center justify-center shadow-sm transition transform group-hover:scale-105 ${circleClass} ${isSelected ? 'outline-2 outline-offset-2 outline-slate-900' : ''}">
+              <i data-lucide="${iconName}" class="w-5 h-5"></i>
+            </div>
+            <span class="mt-2 px-2 py-0.5 rounded-md text-[11px] font-bold border ${u.color} whitespace-nowrap">
+              ${escapeHtml(u.short)}
+            </span>
+            <span class="text-[10px] text-slate-500 mt-0.5 whitespace-nowrap">
+              ${st.isOrigin ? 'Origin' : escapeHtml(formatDisplayDate(st.entry.date))}
+            </span>
+            ${
+              stationDurationText
+                ? `<span class="mt-1 px-1.5 py-0.5 rounded-md border text-[9px] font-bold whitespace-nowrap inline-flex items-center gap-0.5 ${stationDurationClass}">
+                    <i data-lucide="hourglass" class="w-2.5 h-2.5"></i>
+                    ${escapeHtml(stationDurationText)}
+                  </span>`
+                : ''
+            }
+          </button>
+        `;
+      });
+      metroHtml += '</div>';
+      metroEl.innerHTML = metroHtml;
+
+      // Render Per-Unit Time Duration Breakdown
+      const breakdownEl = document.getElementById('roadmap-unit-durations');
+      const unitTotals = computeUnitTimeBreakdown(doc);
+      const firstStep = doc.history[0];
+      const lastStep = doc.history[doc.history.length - 1];
+      const overallMs = firstStep
+        ? Math.max(
+            0,
+            (isCompleted
+              ? parseEntryDateTime(lastStep.date, lastStep.time).getTime()
+              : Date.now()) - parseEntryDateTime(firstStep.date, firstStep.time).getTime()
+          )
+        : 0;
+
+      breakdownEl.innerHTML = `
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+            <i data-lucide="timer" class="w-3.5 h-3.5 text-emerald-700"></i>
+            <span>Time Duration per Unit Visited</span>
+          </span>
+          <span class="text-[11px] font-bold text-[#14532d] bg-emerald-100/80 px-2 py-0.5 rounded-md">
+            Total Elapsed: ${escapeHtml(formatDurationMs(overallMs))}
+          </span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          ${unitTotals
+            .map((item) => {
+              const uInfo = getUnitInfo(item.unitId);
+              const badgeStyle = item.ms === 0 && isCompleted
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : getDurationBadgeStyle(item.ms, false);
+              return `
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs shadow-2xs">
+                  <span class="font-bold text-slate-800">${escapeHtml(uInfo.short)}</span>
+                  ${item.visits > 1 ? `<span class="text-[10px] text-slate-400">(${item.visits}x)</span>` : ''}
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${badgeStyle}">
+                    ${item.ms === 0 && isCompleted ? 'Filed' : escapeHtml(formatDurationMs(item.ms))}
+                  </span>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+
+      // Render Compact Audit Trail Cards
+      auditEl.innerHTML = doc.history
+        .map((step, idx) => {
+          const fromInfo = getUnitInfo(step.fromUnit);
+          const toInfo = getUnitInfo(step.toUnit);
+          const isSelected = idx === selectedAuditIndex;
+          const isReturnStep = step.type === 'return';
+          const isResubmitStep = step.type === 'resubmit';
+
+          // Dwell time at destination unit for this step
+          const dwellMs = getStepDwellMs(doc, idx);
+          const nextStep = doc.history[idx + 1];
+          let dwellLabel = '';
+          let dwellStyle = 'bg-white border-slate-200 text-slate-700';
+          if (nextStep) {
+            dwellLabel = `Duration at ${toInfo.short}: ${formatDurationMs(dwellMs)}`;
+            dwellStyle = getDurationBadgeStyle(dwellMs, false);
+          } else if (!isCompleted) {
+            dwellLabel = `Ongoing at ${toInfo.short}: ${formatDurationMs(dwellMs)}`;
+            dwellStyle = getDurationBadgeStyle(dwellMs, false);
+          } else {
+            dwellLabel = `Filed at ${toInfo.short}`;
+            dwellStyle = 'bg-emerald-50 border-emerald-200 text-emerald-800';
+          }
+
+          return `
+            <div
+              data-audit-card="${idx}"
+              class="audit-card rounded-xl p-3.5 border transition cursor-pointer ${
+                isSelected
+                  ? isReturnStep
+                    ? 'bg-rose-50/90 border-rose-400 ring-2 ring-rose-200'
+                    : 'bg-emerald-50/70 border-emerald-500 ring-2 ring-emerald-200/70'
+                  : isReturnStep
+                  ? 'bg-rose-50/40 border-rose-200 hover:border-rose-300'
+                  : 'bg-slate-50/80 border-slate-200 hover:border-slate-300'
+              }"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap text-xs font-bold text-slate-900">
+                  <span class="text-[10px] font-extrabold text-slate-400">#${idx + 1}</span>
+                  <span class="px-2 py-0.5 rounded-md border ${fromInfo.color}">${escapeHtml(fromInfo.short)}</span>
+                  <i data-lucide="arrow-right" class="w-3.5 h-3.5 ${isReturnStep ? 'text-rose-500' : 'text-slate-400'}"></i>
+                  <span class="px-2 py-0.5 rounded-md border ${toInfo.color}">${escapeHtml(toInfo.short)}</span>
+                  ${
+                    isReturnStep
+                      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">RETURNED (MAY MALI)</span>'
+                      : isResubmitStep
+                      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-700 text-white">RESUBMITTED</span>'
+                      : ''
+                  }
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${dwellStyle}">
+                    <i data-lucide="hourglass" class="w-3 h-3"></i>
+                    ${escapeHtml(dwellLabel)}
+                  </span>
+                  <span class="text-[11px] font-medium text-slate-500">
+                    ${escapeHtml(formatDisplayDate(step.date))} &bull; ${escapeHtml(formatDisplayTime(step.time))}
+                  </span>
+                </div>
+              </div>
+
+              ${
+                step.returnReason
+                  ? `<div class="text-xs font-bold text-rose-700 mb-1.5 flex items-center gap-1.5"><i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Reason: ${escapeHtml(step.returnReason)}</span></div>`
+                  : ''
+              }
+
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 mb-1.5">
+                <span><strong class="text-slate-700">Sender:</strong> ${escapeHtml(step.sender)}</span>
+                <span><strong class="text-slate-700">Recipient:</strong> ${escapeHtml(step.toPerson || '—')}</span>
+                <span class="font-semibold text-[#14532d]"><strong class="text-slate-700">Action:</strong> ${escapeHtml(getActionLabel(step.actionNo))}</span>
+              </div>
+
+              ${
+                step.remarks
+                  ? `<p class="text-xs text-slate-700 bg-white/90 rounded-lg px-2.5 py-2 border border-slate-200/70 italic">"${escapeHtml(step.remarks)}"</p>`
+                  : ''
+              }
+            </div>
+          `;
+        })
+        .join('');
+
+      // Click handlers to highlight selected station/card
+      metroEl.querySelectorAll('.metro-node-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedAuditIndex = Number(btn.getAttribute('data-audit-idx'));
+          renderMetroRoadmapAndAudit(doc);
+          const targetCard = auditEl.querySelector(`[data-audit-card="${selectedAuditIndex}"]`);
+          if (targetCard) targetCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      });
+
+      auditEl.querySelectorAll('.audit-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          selectedAuditIndex = Number(card.getAttribute('data-audit-card'));
+          renderMetroRoadmapAndAudit(doc);
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    function openTrackerModal(docId) {
+      selectedDocId = docId;
+      const doc = documents.find((d) => d.id === docId);
+      if (!doc) return;
+
+      const isCompleted = doc.status === 'COMPLETED';
+      const isReturned = doc.status === 'RETURNED';
+      const unitInfo = getUnitInfo(doc.currentUnit);
+      const lastEntry = doc.history[doc.history.length - 1];
+      selectedAuditIndex = doc.history.length - 1;
+
+      // Header
+      document.getElementById('tracker-ref-no').textContent = doc.refNo;
+      document.getElementById('tracker-subject').textContent = doc.subject;
+      const statusBadge = document.getElementById('tracker-status-badge');
+      statusBadge.textContent = isCompleted ? 'Completed / Filed' : isReturned ? 'Returned (For Correction)' : 'In Progress';
+      statusBadge.className = isCompleted
+        ? 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-400/25 text-emerald-100 border border-emerald-300/30'
+        : isReturned
+        ? 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500 text-white border border-rose-300/40'
+        : 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-400/25 text-amber-100 border border-amber-300/30';
+
+      // Returned Alert Banner
+      const returnedAlert = document.getElementById('tracker-returned-alert');
+      if (isReturned && lastEntry) {
+        returnedAlert.classList.remove('hidden');
+        returnedAlert.innerHTML = `
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
+            <div class="space-y-1 flex-1">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-rose-800">Document Returned (May Mali / For Correction)</h4>
+                <span class="text-[11px] font-semibold text-rose-700">Returned by ${escapeHtml(lastEntry.fromUnit)} (${escapeHtml(lastEntry.sender)})</span>
+              </div>
+              ${lastEntry.returnReason ? `<p class="text-xs font-bold text-rose-900">Issue: ${escapeHtml(lastEntry.returnReason)}</p>` : ''}
+              <p class="text-xs text-rose-800 bg-white/80 rounded-lg p-2.5 border border-rose-200">${escapeHtml(lastEntry.remarks || 'Please review and correct before resubmitting.')}</p>
+            </div>
+          </div>
+        `;
+      } else {
+        returnedAlert.classList.add('hidden');
+      }
+
+      // Current Location Banner
+      const banner = document.getElementById('tracker-location-banner');
+      const durInfo = getDocumentDurationInfo(doc);
+      const durBadgeClass = getDurationBadgeStyle(durInfo.ms, isCompleted);
+
+      if (isCompleted) {
+        banner.className = 'rounded-2xl p-4 border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        banner.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-[#14532d] text-white flex items-center justify-center shrink-0">
+              <i data-lucide="archive" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Final Status</p>
+              <p class="text-sm font-bold text-[#14532d]">Completed &amp; Filed at ${escapeHtml(unitInfo.name)}</p>
+              <p class="text-xs font-semibold text-emerald-700 mt-0.5 flex items-center gap-1">
+                <i data-lucide="hourglass" class="w-3.5 h-3.5"></i>
+                <span>Total Processing Time: ${escapeHtml(durInfo.text)}</span>
+              </p>
+            </div>
+          </div>
+          <span class="text-xs font-semibold text-emerald-800 bg-white px-3 py-1.5 rounded-xl border border-emerald-200 self-start sm:self-auto">
+            Last Action: ${escapeHtml(getActionLabel(lastEntry.actionNo))}
+          </span>
+        `;
+      } else if (isReturned) {
+        banner.className = 'rounded-2xl p-4 border border-rose-200 bg-rose-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        banner.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="relative w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="undo-2" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Currently Returned To</p>
+              <p class="text-sm font-bold text-slate-900">${escapeHtml(unitInfo.name)}</p>
+              <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-xs font-bold border ${durBadgeClass}">
+                <i data-lucide="hourglass" class="w-3 h-3"></i>
+                <span>Nasa unit na ito nang: ${escapeHtml(durInfo.text)}</span>
+              </span>
+            </div>
+          </div>
+          <span class="text-xs font-semibold text-rose-800 bg-white px-3 py-1.5 rounded-xl border border-rose-200 self-start sm:self-auto">
+            Action Needed: ${escapeHtml(getActionLabel(lastEntry.actionNo))}
+          </span>
+        `;
+      } else {
+        banner.className = 'rounded-2xl p-4 border border-amber-200 bg-amber-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        banner.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="relative w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
+              <span class="absolute -top-1 -right-1 flex h-3 w-3">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-600 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-amber-600"></span>
+              </span>
+              <i data-lucide="map-pin" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Currently Here</p>
+              <p class="text-sm font-bold text-slate-900">${escapeHtml(unitInfo.name)}</p>
+              <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-xs font-bold border ${durBadgeClass}">
+                <i data-lucide="hourglass" class="w-3 h-3"></i>
+                <span>Nasa unit na ito nang: ${escapeHtml(durInfo.text)}</span>
+              </span>
+            </div>
+          </div>
+          <span class="text-xs font-semibold text-amber-900 bg-white px-3 py-1.5 rounded-xl border border-amber-200 self-start sm:self-auto">
+            Pending: ${escapeHtml(getActionLabel(lastEntry.actionNo))}
+          </span>
+        `;
+      }
+
+      document.getElementById('tracker-stops-count').textContent = `${doc.history.length} ${doc.history.length === 1 ? 'movement' : 'movements'}`;
+      renderMetroRoadmapAndAudit(doc);
+
+      // Route Form vs Completed Notice
+      const formContainer = document.getElementById('route-form-container');
+      const completedNotice = document.getElementById('completed-notice');
+
+      if (isCompleted) {
+        formContainer.classList.add('hidden');
+        completedNotice.classList.remove('hidden');
+      } else {
+        formContainer.classList.remove('hidden');
+        completedNotice.classList.add('hidden');
+
+        // Pre-fill route form defaults
+        document.getElementById('route-from-unit').value = unitInfo.name;
+        document.getElementById('route-sender').value = '';
+        document.getElementById('route-recipient').value = '';
+        document.getElementById('route-remarks').value = '';
+        document.getElementById('route-mark-completed').checked = false;
+        document.getElementById('route-date').value = getCurrentDateInput();
+        document.getElementById('route-time').value = getCurrentTimeInput();
+        document.getElementById('tab-forward-label').textContent = isReturned ? 'Resubmit / Forward Corrected' : 'Forward / Route';
+
+        setRouteFormMode('forward', doc);
+      }
+
+      document.getElementById('tracker-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeTrackerModal() {
+      document.getElementById('tracker-modal').classList.add('hidden');
+      selectedDocId = null;
+    }
+
+    // =========================================================================
+    // 7. PRINTABLE OFFICIAL ROUTING SLIP
+    // =========================================================================
+    function openPrintModal() {
+      if (!selectedDocId) return;
+      const doc = documents.find((d) => d.id === selectedDocId);
+      if (!doc) return;
+
+      document.getElementById('print-ref-no').textContent = doc.refNo;
+      document.getElementById('print-status').textContent =
+        doc.status === 'COMPLETED'
+          ? 'Completed / Filed'
+          : doc.status === 'RETURNED'
+          ? 'Returned (For Correction)'
+          : 'In Progress';
+      document.getElementById('print-subject').textContent = doc.subject;
+
+      // Generate QR Code that redirects directly to this document's live roadmap
+      const qrContainer = document.getElementById('print-qr-code');
+      qrContainer.innerHTML = '';
+      const trackUrl = buildRoadmapTrackUrl(doc.refNo);
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrContainer, {
+          text: trackUrl,
+          width: 50,
+          height: 50,
+          colorDark: '#000000',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M,
+        });
+      } else {
+        qrContainer.innerHTML = '<span class="text-[7px] text-center text-slate-500">QR Offline</span>';
+      }
+
+      const tbody = document.getElementById('print-table-body');
+      let rowsHtml = doc.history
+        .map((h, idx) => {
+          const fromLabel = `${h.fromUnit}${h.fromPerson ? ' / ' + h.fromPerson : ''}`;
+          const toLabel = `${h.toUnit}${h.toPerson ? ' / ' + h.toPerson : ''}`;
+          const dwellMs = getStepDwellMs(doc, idx);
+          const isFinalCompleted = idx === doc.history.length - 1 && doc.status === 'COMPLETED';
+          const durationNote = isFinalCompleted
+            ? 'Filed'
+            : `${formatDurationMs(dwellMs)} @ ${h.toUnit}`;
+          return `
+            <tr class="leading-tight">
+              <td class="border border-black px-1 py-0.5 align-top">${escapeHtml(fromLabel)}</td>
+              <td class="border border-black px-1 py-0.5 align-top">${escapeHtml(toLabel)}</td>
+              <td class="border border-black px-1 py-0.5 text-center align-top whitespace-nowrap">${escapeHtml(h.date)}</td>
+              <td class="border border-black px-1 py-0.5 text-center align-top whitespace-nowrap">
+                <div>${escapeHtml(formatDisplayTime(h.time))}</div>
+                <div class="text-[6.8px] font-semibold text-slate-600">(${escapeHtml(durationNote)})</div>
+              </td>
+              <td class="border border-black px-1 py-0.5 align-top">${escapeHtml(h.sender)}</td>
+              <td class="border border-black px-1 py-0.5 text-center font-bold align-top">${escapeHtml(h.actionNo)}</td>
+              <td class="border border-black px-1 py-0.5 align-top">${escapeHtml(h.remarks)}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      // Add blank continuation rows sized to fit cleanly inside Half A4 (target 6 total rows)
+      const blankCount = Math.max(1, 6 - doc.history.length);
+      for (let i = 0; i < blankCount; i++) {
+        rowsHtml += `
+          <tr class="h-5">
+            <td class="border border-black px-1 py-0.5">&nbsp;</td>
+            <td class="border border-black px-1 py-0.5">&nbsp;</td>
+            <td class="border border-black px-1 py-0.5">&nbsp;</td>
+            <td class="border border-black px-1 py-0.5">&nbsp;</td>
+            <td class="border border-black px-1 py-0.5">&nbsp;</td>
+            <td class="border border-black px-1 py-0.5">&nbsp;</td>
+            <td class="border border-black px-1 py-0.5">&nbsp;</td>
+          </tr>
+        `;
+      }
+
+      tbody.innerHTML = rowsHtml;
+      document.getElementById('print-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closePrintModal() {
+      document.getElementById('print-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 8. EVENT LISTENERS & FORM HANDLERS
+    // =========================================================================
+    function initEventListeners() {
+      // Search & Status Filter
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderDocumentList();
+      });
+
+      document.getElementById('status-filter').addEventListener('change', (e) => {
+        activeStatusFilter = e.target.value;
+        renderDocumentList();
+      });
+
+      // Tracker Drawer Close & Print Trigger
+      document.getElementById('btn-close-tracker').addEventListener('click', closeTrackerModal);
+      document.getElementById('tracker-backdrop').addEventListener('click', closeTrackerModal);
+      document.getElementById('btn-open-print').addEventListener('click', openPrintModal);
+
+      // Print Modal Controls
+      document.getElementById('btn-close-print').addEventListener('click', closePrintModal);
+      document.getElementById('print-backdrop').addEventListener('click', closePrintModal);
+      document.getElementById('btn-print-now').addEventListener('click', () => window.print());
+      document.getElementById('btn-copy-track-link').addEventListener('click', () => {
+        if (!selectedDocId) return;
+        const doc = documents.find((d) => d.id === selectedDocId);
+        if (!doc) return;
+        copyTextFallback(buildRoadmapTrackUrl(doc.refNo));
+      });
+
+      // Local routing-bg.png Auto-Load + Persistent Custom PNG Letterhead Upload & Reset
+      const BG_STORAGE_KEY = 'pca_r10_custom_bg_v1';
+      const bgFileInput = document.getElementById('input-custom-bg');
+      const customBgImg = document.getElementById('print-custom-bg-img');
+      const vectorBg = document.getElementById('print-vector-bg');
+      const vectorLogos = document.getElementById('print-vector-logos');
+      const resetBgBtn = document.getElementById('btn-reset-bg');
+
+      function applyImageBgMode() {
+        customBgImg.classList.remove('hidden');
+        vectorBg.classList.add('hidden');
+        vectorLogos.classList.add('opacity-0');
+      }
+
+      function applyVectorFallbackMode() {
+        customBgImg.classList.add('hidden');
+        vectorBg.classList.remove('hidden');
+        vectorLogos.classList.remove('opacity-0');
+      }
+
+      customBgImg.addEventListener('load', () => {
+        if (customBgImg.naturalWidth > 0) {
+          applyImageBgMode();
+        }
+      });
+
+      customBgImg.addEventListener('error', () => {
+        applyVectorFallbackMode();
+      });
+
+      // Check if user previously uploaded a custom BG image; otherwise try local routing-bg.png
+      const savedBg = localStorage.getItem(BG_STORAGE_KEY);
+      if (savedBg) {
+        customBgImg.src = savedBg;
+        resetBgBtn.classList.remove('hidden');
+      } else {
+        customBgImg.src = 'routing-bg.png';
+      }
+
+      bgFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target.result;
+          customBgImg.src = dataUrl;
+          applyImageBgMode();
+          resetBgBtn.classList.remove('hidden');
+          try {
+            localStorage.setItem(BG_STORAGE_KEY, dataUrl);
+          } catch (err) {
+            console.warn('Image too large for localStorage; applied for current session only.');
+          }
+          showToast('Background image saved & applied!');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      resetBgBtn.addEventListener('click', () => {
+        bgFileInput.value = '';
+        localStorage.removeItem(BG_STORAGE_KEY);
+        resetBgBtn.classList.add('hidden');
+        customBgImg.src = 'routing-bg.png';
+        showToast('Reverted to default letterhead background.');
+      });
+
+      // Listen for hash changes (e.g., QR redirect navigation)
+      window.addEventListener('hashchange', handleDeepLinkTrack);
+
+      // Route / Return Mode Switcher Tabs
+      document.getElementById('tab-mode-forward').addEventListener('click', () => {
+        const doc = documents.find((d) => d.id === selectedDocId);
+        setRouteFormMode('forward', doc);
+      });
+      document.getElementById('tab-mode-return').addEventListener('click', () => {
+        const doc = documents.find((d) => d.id === selectedDocId);
+        setRouteFormMode('return', doc);
+      });
+
+      // Route / Forward / Return Document Form Submit
+      document.getElementById('route-document-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!selectedDocId) return;
+        const doc = documents.find((d) => d.id === selectedDocId);
+        if (!doc) return;
+
+        const toUnit = document.getElementById('route-to-unit').value;
+        const toPerson = document.getElementById('route-recipient').value.trim();
+        const sender = document.getElementById('route-sender').value.trim();
+        const actionNo = Number(document.getElementById('route-action-no').value);
+        const date = document.getElementById('route-date').value || getCurrentDateInput();
+        const time = document.getElementById('route-time').value || getCurrentTimeInput();
+        const remarks = document.getElementById('route-remarks').value.trim();
+        const markCompleted = routeFormMode === 'forward' && document.getElementById('route-mark-completed').checked;
+        const wasReturned = doc.status === 'RETURNED';
+
+        if (routeFormMode === 'return') {
+          const returnReason = document.getElementById('route-return-reason').value;
+          doc.history.push({
+            type: 'return',
+            returnReason,
+            fromUnit: doc.currentUnit,
+            fromPerson: sender,
+            toUnit,
+            toPerson,
+            date,
+            time,
+            sender,
+            actionNo,
+            remarks,
+          });
+          doc.currentUnit = toUnit;
+          doc.status = 'RETURNED';
+          saveDocuments();
+          renderDashboard();
+          openTrackerModal(doc.id);
+          showToast(`${doc.refNo} returned to ${toUnit} for correction.`, 'warning');
+          return;
+        }
+
+        doc.history.push({
+          type: wasReturned ? 'resubmit' : 'forward',
+          fromUnit: doc.currentUnit,
+          fromPerson: sender,
+          toUnit,
+          toPerson,
+          date,
+          time,
+          sender,
+          actionNo,
+          remarks,
+        });
+
+        doc.currentUnit = toUnit;
+        doc.status = markCompleted ? 'COMPLETED' : 'IN_PROGRESS';
+
+        saveDocuments();
+        renderDashboard();
+        openTrackerModal(doc.id);
+        showToast(
+          markCompleted
+            ? `${doc.refNo} marked as Completed / Filed.`
+            : wasReturned
+            ? `${doc.refNo} resubmitted (corrected) to ${toUnit}.`
+            : `${doc.refNo} routed to ${toUnit}.`
+        );
+      });
+
+      // Reopen Completed Document
+      document.getElementById('btn-reopen-doc').addEventListener('click', () => {
+        if (!selectedDocId) return;
+        const doc = documents.find((d) => d.id === selectedDocId);
+        if (!doc) return;
+        doc.status = 'IN_PROGRESS';
+        saveDocuments();
+        renderDashboard();
+        openTrackerModal(doc.id);
+        showToast(`${doc.refNo} reopened for routing.`);
+      });
+
+      // New Routing Slip Modal
+      const newModal = document.getElementById('new-doc-modal');
+      const openNewModal = () => {
+        document.getElementById('new-ref-no').value = generateNextRefNo();
+        document.getElementById('new-subject').value = '';
+        document.getElementById('new-from-unit').value = 'AU';
+        document.getElementById('new-to-unit').value = 'ORM';
+        document.getElementById('new-sender').value = '';
+        document.getElementById('new-recipient').value = '';
+        document.getElementById('new-action-no').value = '1';
+        document.getElementById('new-remarks').value = '';
+        newModal.classList.remove('hidden');
+        lucide.createIcons();
+      };
+      const closeNewModal = () => newModal.classList.add('hidden');
+
+      document.getElementById('btn-open-new-modal').addEventListener('click', openNewModal);
+      document.getElementById('btn-close-new-modal').addEventListener('click', closeNewModal);
+      document.getElementById('btn-cancel-new-modal').addEventListener('click', closeNewModal);
+      document.getElementById('new-doc-backdrop').addEventListener('click', closeNewModal);
+
+      document.getElementById('new-doc-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const refNo = document.getElementById('new-ref-no').value.trim();
+        const subject = document.getElementById('new-subject').value.trim();
+        const fromUnit = document.getElementById('new-from-unit').value;
+        const toUnit = document.getElementById('new-to-unit').value;
+        const sender = document.getElementById('new-sender').value.trim();
+        const recipient = document.getElementById('new-recipient').value.trim();
+        const actionNo = Number(document.getElementById('new-action-no').value);
+        const remarks = document.getElementById('new-remarks').value.trim();
+
+        const newDoc = {
+          id: 'doc-' + Date.now(),
+          refNo,
+          subject,
+          status: 'IN_PROGRESS',
+          currentUnit: toUnit,
+          createdAt: new Date().toISOString(),
+          history: [
+            {
+              fromUnit,
+              fromPerson: sender,
+              toUnit,
+              toPerson: recipient,
+              date: getCurrentDateInput(),
+              time: getCurrentTimeInput(),
+              sender,
+              actionNo,
+              remarks,
+            },
+          ],
+        };
+
+        documents.unshift(newDoc);
+        saveDocuments();
+        closeNewModal();
+        renderDashboard();
+        showToast(`Created routing slip ${refNo}.`);
+        openTrackerModal(newDoc.id);
+      });
+
+      // Reset Sample Data Confirmation Modal
+      const confirmModal = document.getElementById('confirm-modal');
+      document.getElementById('btn-reset-data').addEventListener('click', () => {
+        confirmModal.classList.remove('hidden');
+        lucide.createIcons();
+      });
+      document.getElementById('btn-cancel-confirm').addEventListener('click', () => confirmModal.classList.add('hidden'));
+      document.getElementById('confirm-backdrop').addEventListener('click', () => confirmModal.classList.add('hidden'));
+      document.getElementById('btn-proceed-reset').addEventListener('click', () => {
+        documents = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_DOCS));
+        saveDocuments();
+        activeUnitFilter = 'ALL';
+        activeStatusFilter = 'ALL';
+        searchQuery = '';
+        document.getElementById('search-input').value = '';
+        document.getElementById('status-filter').value = 'ALL';
+        confirmModal.classList.add('hidden');
+        closeTrackerModal();
+        renderDashboard();
+        showToast('Sample data has been restored.');
+      });
+    }
+
+    // =========================================================================
+    // 9. BOOTSTRAP APPLICATION
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      populateSelectOptions();
+      loadDocuments();
+      initEventListeners();
+      renderDashboard();
+      handleDeepLinkTrack();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
