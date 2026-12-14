@@ -48,15 +48,47 @@
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
-      body * {
-        visibility: hidden !important;
+      html,
+      body {
+        width: 210mm !important;
+        height: 148mm !important;
+        min-height: 0 !important;
+        max-height: 148mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        background: #ffffff !important;
       }
-      #print-area,
-      #print-area * {
-        visibility: visible !important;
+      /* Hide dashboard and all other modals from print layout so no extra page is generated */
+      body > *:not(#print-modal) {
+        display: none !important;
+      }
+      #print-modal {
+        position: static !important;
+        inset: auto !important;
+        display: block !important;
+        width: 210mm !important;
+        height: 148mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        background: transparent !important;
+      }
+      #print-modal > div,
+      #print-modal .overflow-auto {
+        position: static !important;
+        display: block !important;
+        max-width: none !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        overflow: visible !important;
+        background: transparent !important;
       }
       #print-area {
-        position: fixed !important;
+        position: absolute !important;
         left: 0 !important;
         top: 0 !important;
         width: 210mm !important;
@@ -64,12 +96,14 @@
         max-width: 210mm !important;
         max-height: 148mm !important;
         margin: 0 !important;
-        padding: 5mm 8mm 5mm 8mm !important;
+        padding: 4mm 8mm 4mm 8mm !important;
         background-color: #ffffff !important;
         box-shadow: none !important;
         border: none !important;
         border-bottom: 1px dashed #94a3b8 !important;
         overflow: hidden !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
       }
       .no-print {
         display: none !important;
@@ -721,8 +755,8 @@
             type="submit"
             class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#14532d] hover:bg-[#15803d] text-white shadow-sm transition cursor-pointer"
           >
-            <i data-lucide="check" class="w-4 h-4"></i>
-            <span>Create Routing Slip</span>
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>Create &amp; Print Routing Slip</span>
           </button>
         </div>
       </form>
@@ -793,7 +827,7 @@
           <span>Formatted for <strong>Half A4 Bond Paper</strong> (210mm &times; 148mm). Default background: <code class="px-1 py-0.5 bg-slate-300/70 rounded font-mono text-[10px]">Blue Cute Illustrative Baptism Invitation.png</code> &bull; Enable "Background graphics" when printing.</span>
         </div>
 
-        <div id="print-area" class="half-a4-sheet mx-auto px-7 py-4 border border-slate-300 shadow-md text-black flex flex-col justify-between">
+        <div id="print-area" class="half-a4-sheet mx-auto px-7 py-3 border border-slate-300 shadow-md text-black flex flex-col justify-between">
           <!-- Local / Custom Background Layer (Loads saved upload or the default letterhead image) -->
           <img
             id="print-custom-bg-img"
@@ -822,9 +856,9 @@
           <!-- Foreground Content Layer -->
           <div class="relative z-10 flex flex-col h-full justify-between">
             <!-- Official Header: Logos (Left) + Agency Title (Center) + QR Code (Right) -->
-            <div class="border-b-[1.5px] border-black pb-1.5 mb-1.5 flex items-center justify-between gap-2 pt-1.5">
+            <div class="border-b-[1.5px] border-black pb-1 mb-1 flex items-center justify-between gap-2 pt-0.5">
               <!-- Official Emblems Cluster (Acts as spacer when the background image is loaded so text won't overlap PNG logos) -->
-              <div id="print-vector-logos" class="shrink-0 min-w-[46mm] flex items-center gap-1.5 pl-1 pt-2">
+              <div id="print-vector-logos" class="shrink-0 min-w-[44mm] flex items-center gap-1.5 pl-1 pt-1">
                 <!-- Bagong Pilipinas Emblem -->
                 <svg viewBox="0 0 64 64" class="w-9 h-9">
                   <circle cx="32" cy="30" r="19" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
@@ -860,47 +894,52 @@
                 </svg>
               </div>
 
-              <!-- Official Agency Header Text -->
-              <div class="flex-1 text-center leading-tight">
-                <p class="text-[8.5px] font-semibold tracking-wide uppercase">Republic of the Philippines &bull; Department of Agriculture</p>
-                <p class="text-[11px] font-extrabold tracking-wide uppercase text-[#14532d]">Philippine Coconut Authority</p>
-                <p class="text-[9px] font-bold">Region X - Northern Mindanao</p>
-                <p class="text-[7.5px] text-slate-700">Zone 3, Poblacion, El Salvador City, Misamis Oriental, 9017 &bull; Tel.: (088) 851-9668 &bull; pca_regionx@pca.gov.ph</p>
+              <!-- Official Agency Header Text (Matches PCA Region X Official Header Layout) -->
+              <div class="flex-1 text-center font-serif leading-[1.2] text-black">
+                <p class="text-[8.5px] tracking-wide uppercase">REPUBLIC OF THE PHILIPPINES</p>
+                <p class="text-[10.5px] font-bold tracking-wide uppercase">DEPARTMENT OF AGRICULTURE</p>
+                <p class="text-[11.5px] font-extrabold tracking-wide uppercase">PHILIPPINE COCONUT AUTHORITY X</p>
+                <p class="text-[8px] mt-0.5">#30 Sotero Daumar St., Barangay 39, Cagayan de Oro City, 9000 Philippines</p>
+                <p class="text-[8px]">Tel. Nos.: (088) 859-2677</p>
+                <p class="text-[8px]">
+                  Email Address:
+                  <a href="mailto:pca_regionx@pca.gov.ph" class="text-blue-700 underline">pca_regionx@pca.gov.ph</a>
+                </p>
               </div>
 
               <!-- QR Code Box for Direct Roadmap Redirect -->
               <div class="shrink-0 flex flex-col items-center justify-center border border-black p-1 bg-white">
-                <div id="print-qr-code" class="w-[52px] h-[52px] flex items-center justify-center"></div>
-                <span class="text-[6.5px] font-extrabold uppercase tracking-tight mt-0.5 text-center leading-none">Scan Roadmap</span>
+                <div id="print-qr-code" class="w-[50px] h-[50px] flex items-center justify-center"></div>
+                <span class="text-[6.2px] font-extrabold uppercase tracking-tight mt-0.5 text-center leading-none">Scan Roadmap</span>
               </div>
             </div>
 
             <!-- Title & Ref Info Compact Bar -->
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <h2 class="text-[11px] font-extrabold tracking-widest uppercase">ROUTING SLIP</h2>
-              <div class="text-[9px] flex items-center gap-3">
+            <div class="flex items-center justify-between gap-2 mb-0.5">
+              <h2 class="text-[10.5px] font-extrabold tracking-widest uppercase">ROUTING SLIP</h2>
+              <div class="text-[8.5px] flex items-center gap-3">
                 <span><strong>REF. CONTROL NO.:</strong> <span id="print-ref-no" class="font-mono font-bold"></span></span>
                 <span><strong>STATUS:</strong> <span id="print-status" class="font-bold uppercase"></span></span>
               </div>
             </div>
 
-            <div class="text-[9px] mb-1.5 border border-black px-2 py-1 bg-white/90">
+            <div class="text-[8.5px] mb-1 border border-black px-2 py-0.5 bg-white/90">
               <span class="font-bold">SUBJECT:</span>
               <span id="print-subject" class="ml-1 font-medium"></span>
             </div>
 
             <!-- Official 7-Column Routing Table (Compact for Half A4) -->
             <div class="flex-1 overflow-hidden">
-              <table class="w-full border-collapse border border-black text-[8px] bg-white/90">
+              <table class="w-full border-collapse border border-black text-[7.6px] bg-white/90">
                 <thead>
                   <tr class="bg-slate-100/95 text-center font-bold leading-tight">
-                    <th class="border border-black p-1 w-[16%]">FROM<br /><span class="font-normal text-[7px]">(Unit &amp; Last Name)</span></th>
-                    <th class="border border-black p-1 w-[16%]">FOR/TO<br /><span class="font-normal text-[7px]">(Unit &amp; Last Name)</span></th>
-                    <th class="border border-black p-1 w-[10%]">DATE</th>
-                    <th class="border border-black p-1 w-[11%]">TIME &amp; DURATION</th>
-                    <th class="border border-black p-1 w-[13%]">SENDER<br /><span class="font-normal text-[7px]">(Signature)</span></th>
-                    <th class="border border-black p-1 w-[6%]">ACT.<br />NO.</th>
-                    <th class="border border-black p-1 w-[28%]">COMMENTS/REMARKS</th>
+                    <th class="border border-black p-0.5 w-[16%]">FROM<br /><span class="font-normal text-[6.8px]">(Unit &amp; Last Name)</span></th>
+                    <th class="border border-black p-0.5 w-[16%]">FOR/TO<br /><span class="font-normal text-[6.8px]">(Unit &amp; Last Name)</span></th>
+                    <th class="border border-black p-0.5 w-[10%]">DATE</th>
+                    <th class="border border-black p-0.5 w-[11%]">TIME &amp; DURATION</th>
+                    <th class="border border-black p-0.5 w-[13%]">SENDER<br /><span class="font-normal text-[6.8px]">(Signature)</span></th>
+                    <th class="border border-black p-0.5 w-[6%]">ACT.<br />NO.</th>
+                    <th class="border border-black p-0.5 w-[28%]">COMMENTS/REMARKS</th>
                   </tr>
                 </thead>
                 <tbody id="print-table-body">
@@ -910,16 +949,16 @@
             </div>
 
             <!-- Action Requested Legend (1-16) + Official Note -->
-            <div class="mt-1.5 space-y-1">
+            <div class="mt-1 space-y-0.5">
               <div class="border border-black px-2 py-1 bg-white/90">
-                <p class="text-[7.5px] font-bold uppercase mb-0.5">ACTION REQUESTED:</p>
-                <div id="print-actions-legend" class="grid grid-cols-4 gap-x-2 gap-y-0 text-[7.2px] leading-tight">
+                <p class="text-[7px] font-bold uppercase mb-0.5">ACTION REQUESTED:</p>
+                <div id="print-actions-legend" class="grid grid-cols-4 gap-x-2 gap-y-0 text-[6.8px] leading-[1.2]">
                   <!-- Populated dynamically -->
                 </div>
               </div>
 
               <!-- Official Note -->
-              <p class="text-[7px] italic leading-tight text-slate-800 pr-24">
+              <p class="text-[6.8px] italic leading-tight text-slate-800 pr-24">
                 <strong>Note:</strong> Do not annotate this form with actions such as APPROVAL, DISAPPROVAL, CONCURRENCE, or any similar remarks. All endorsements or decisions must be recorded through the prescribed channels.
               </p>
             </div>
@@ -2244,11 +2283,11 @@
         })
         .join('');
 
-      // Add blank continuation rows sized to fit cleanly inside Half A4 (target 6 total rows)
-      const blankCount = Math.max(1, 6 - doc.history.length);
+      // Add blank continuation rows sized to fit cleanly inside Half A4 (target 5 total rows)
+      const blankCount = Math.max(1, 5 - doc.history.length);
       for (let i = 0; i < blankCount; i++) {
         rowsHtml += `
-          <tr class="h-5">
+          <tr class="h-4">
             <td class="border border-black px-1 py-0.5">&nbsp;</td>
             <td class="border border-black px-1 py-0.5">&nbsp;</td>
             <td class="border border-black px-1 py-0.5">&nbsp;</td>
@@ -2519,8 +2558,13 @@
         saveDocuments();
         closeNewModal();
         renderDashboard();
-        showToast(`Created routing slip ${refNo}.`);
+        showToast(`Created routing slip ${refNo}. Preparing hard copy for printing...`);
         openTrackerModal(newDoc.id);
+        openPrintModal();
+        // Brief delay to ensure the QR code and Half A4 layout finish rendering before printing
+        setTimeout(() => {
+          window.print();
+        }, 350);
       });
 
       // Reset Sample Data Confirmation Modal
