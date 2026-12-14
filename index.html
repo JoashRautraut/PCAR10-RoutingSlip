@@ -1,10 +1,24 @@
 <!DOCTYPE html>
-<!-- PCA Region X Digital Routing Slip System (Supabase Live — Save as index.html) -->
+<!-- PCA Region X Digital Routing Slip System (Supabase Live + ARTA Alerts + Excel Export + Unit Chime + 2-in-1 A4 Batch Print) -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PCA Region X — Digital Routing Slip & Document Monitoring System</title>
+  <!-- Inline PCA Green & Gold Favicon (prevents 404 favicon.ico console error) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314532d'/%3E%3Cpath d='M20 18h18l8 8v20a2 2 0 0 1-2 2H20a2 2 0 0 1-2-2V20a2 2 0 0 1 2-2z' fill='none' stroke='%23fcd34d' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M25 34l5 5 10-10' fill='none' stroke='%23fcd34d' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script>
+    // Suppress non-critical Tailwind Play CDN production info notice in console
+    (function () {
+      const origWarn = console.warn;
+      console.warn = function (...args) {
+        if (typeof args[0] === 'string' && args[0].includes('cdn.tailwindcss.com should not be used in production')) {
+          return;
+        }
+        origWarn.apply(console, args);
+      };
+    })();
+  </script>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter -->
@@ -15,28 +29,30 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- QRCode.js CDN for Printable Routing Slip QR -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <!-- Supabase JS Client CDN (Works directly on GitHub Pages without build tools) -->
+  <!-- Supabase JS Client CDN (Works directly on GitHub Pages & Vercel without build tools) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            pca: {
-              dark: '#14532d',
-              primary: '#15803d',
-              light: '#dcfce7',
-              gold: '#d97706',
-              goldLight: '#fef3c7',
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', 'sans-serif'],
+            },
+            colors: {
+              pca: {
+                dark: '#14532d',
+                primary: '#15803d',
+                light: '#dcfce7',
+                gold: '#d97706',
+                goldLight: '#fef3c7',
+              },
             },
           },
         },
-      },
-    };
+      };
+    }
   </script>
 
   <style>
@@ -45,7 +61,27 @@
       background-color: #f8fafc;
     }
 
-    /* Print Styles: Only show the official printable routing slip (Half A4: 210mm x 148mm) */
+    /* Half A4 Preview Sheet Styling */
+    .half-a4-sheet {
+      width: 210mm;
+      min-height: 148mm;
+      height: 148mm;
+      position: relative;
+      overflow: hidden;
+      background-color: #ffffff;
+    }
+
+    /* Ensure crisp QR Code rendering for phone camera scanning */
+    #print-qr-code img,
+    #print-qr-code canvas,
+    #print-qr-code-2 img,
+    #print-qr-code-2 canvas {
+      width: 72px !important;
+      height: 72px !important;
+      image-rendering: pixelated;
+    }
+
+    /* Print Styles: Supports both Single Half A4 (210mm x 148mm) and 2-in-1 Whole A4 Batch Print (210mm x 297mm) */
     @media print {
       * {
         -webkit-print-color-adjust: exact !important;
@@ -62,6 +98,11 @@
         overflow: hidden !important;
         background: #ffffff !important;
       }
+      body.print-batch-a4,
+      html:has(body.print-batch-a4) {
+        height: 297mm !important;
+        max-height: 297mm !important;
+      }
       /* Hide dashboard and all other modals from print layout so no extra page is generated */
       body > *:not(#print-modal) {
         display: none !important;
@@ -77,6 +118,9 @@
         overflow: hidden !important;
         background: transparent !important;
       }
+      body.print-batch-a4 #print-modal {
+        height: 297mm !important;
+      }
       #print-modal > div,
       #print-modal .overflow-auto {
         position: static !important;
@@ -90,8 +134,15 @@
         overflow: visible !important;
         background: transparent !important;
       }
-      #print-area {
-        position: absolute !important;
+      #print-sheets-wrapper {
+        display: block !important;
+        width: 210mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #print-area,
+      #print-area-2 {
+        position: relative !important;
         left: 0 !important;
         top: 0 !important;
         width: 210mm !important;
@@ -103,10 +154,20 @@
         background-color: #ffffff !important;
         box-shadow: none !important;
         border: none !important;
-        border-bottom: 1px dashed #94a3b8 !important;
         overflow: hidden !important;
-        page-break-after: avoid !important;
-        break-after: avoid !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      #print-area {
+        border-bottom: 1px dashed #94a3b8 !important;
+      }
+      body.print-batch-a4 #print-area-2 {
+        display: flex !important;
+        height: 148.5mm !important;
+        max-height: 148.5mm !important;
+      }
+      #print-cut-divider {
+        display: none !important;
       }
       .no-print {
         display: none !important;
@@ -117,36 +178,19 @@
       }
     }
 
-    /* Half A4 Preview Sheet Styling */
-    .half-a4-sheet {
-      width: 210mm;
-      min-height: 148mm;
-      height: 148mm;
-      position: relative;
-      overflow: hidden;
-      background-color: #ffffff;
-    }
-
-    /* Ensure crisp QR Code rendering for phone camera scanning */
-    #print-qr-code img,
-    #print-qr-code canvas {
-      width: 72px !important;
-      height: 72px !important;
-      image-rendering: pixelated;
-    }
-
     /* Strict Read-Only Lock when opened via QR Code scan */
     body.qr-readonly-mode header,
     body.qr-readonly-mode main,
     body.qr-readonly-mode footer,
     body.qr-readonly-mode #route-form-container,
     body.qr-readonly-mode #btn-open-print,
+    body.qr-readonly-mode #btn-delete-doc,
     body.qr-readonly-mode #btn-close-tracker,
     body.qr-readonly-mode #btn-reopen-doc,
     body.qr-readonly-mode #new-doc-modal,
     body.qr-readonly-mode #print-modal,
-    body.qr-readonly-mode #confirm-modal,
-    body.qr-readonly-mode #cloud-modal {
+    body.qr-readonly-mode #delete-confirm-modal,
+    body.qr-readonly-mode #incoming-alert-container {
       display: none !important;
     }
   </style>
@@ -156,7 +200,7 @@
   <!-- ==================== TOP NAVIGATION HEADER ==================== -->
   <header class="bg-[#14532d] text-white shadow-md sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <!-- Brand / Agency Title -->
         <div class="flex items-center gap-3.5">
           <div class="w-11 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 shadow-inner">
@@ -178,35 +222,45 @@
           </div>
         </div>
 
-        <!-- Header Actions -->
-        <div class="flex items-center gap-2.5 self-start md:self-auto flex-wrap">
-          <button
-            id="btn-open-cloud-modal"
-            type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 text-emerald-50 border border-white/15 transition cursor-pointer"
-            title="Supabase Database status & QR Base URL settings"
+        <!-- Header Actions: Unit Alert Station + Sound Toggle + Live Status + New Slip -->
+        <div class="flex items-center gap-2 self-start lg:self-auto flex-wrap">
+          <!-- Unit Station Selector for Incoming Sound & Popup Alerts -->
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs">
+            <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+            <label for="my-unit-station" class="text-[11px] text-emerald-100 font-medium hidden sm:inline">Alert Unit:</label>
+            <select
+              id="my-unit-station"
+              class="bg-transparent text-white font-bold text-xs focus:outline-none cursor-pointer pr-1"
+              title="Select your unit to receive incoming sound & popup alerts"
+            >
+              <option value="ALL" class="text-slate-900">All Units (Monitor)</option>
+              <option value="ORM" class="text-slate-900">ORM</option>
+              <option value="TU" class="text-slate-900">TU (Technical Unit)</option>
+              <option value="AU" class="text-slate-900">AU</option>
+              <option value="FU" class="text-slate-900">FU</option>
+              <option value="Disbursing" class="text-slate-900">Disbursing</option>
+              <option value="CPRO" class="text-slate-900">Regulatory (CPRO)</option>
+            </select>
+            <button
+              id="btn-toggle-sound"
+              type="button"
+              class="ml-1 p-1 rounded-lg bg-white/10 hover:bg-white/20 text-amber-300 transition cursor-pointer"
+              title="Toggle incoming chime sound (Click to test sound)"
+            >
+              <i id="icon-sound-status" data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- Live DB Indicator -->
+          <div
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-emerald-50 border border-white/15 select-none"
+            title="Automatic real-time database sync is active"
           >
             <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-            <span id="cloud-status-label">Connecting DB...</span>
-          </button>
-          <button
-            id="btn-refresh-dashboard"
-            type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 text-emerald-50 border border-white/15 transition cursor-pointer"
-            title="Sync latest documents from Supabase"
-          >
-            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-            <span class="hidden sm:inline">Sync</span>
-          </button>
-          <button
-            id="btn-reset-data"
-            type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 text-emerald-50 border border-white/15 transition cursor-pointer"
-            title="Reset to default sample documents"
-          >
-            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-            <span>Reset Sample Data</span>
-          </button>
+            <span id="cloud-status-label">Connecting...</span>
+          </div>
+
+          <!-- Create New Routing Slip Button -->
           <button
             id="btn-open-new-modal"
             type="button"
@@ -223,53 +277,95 @@
   <!-- ==================== MAIN CONTENT ==================== -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
-    <!-- 1. KPI SUMMARY CARDS -->
-    <section aria-label="Document Summary Statistics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <!-- Total Documents -->
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex items-center justify-between">
-        <div>
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Documents</p>
-          <p id="kpi-total" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
-          <p class="text-xs text-slate-500 mt-1">All logged routing slips</p>
+    <!-- ARTA OVERDUE DELAY ALERT BANNER (Shown automatically when 1 or more active docs exceed ARTA limit) -->
+    <div id="arta-overdue-banner" class="hidden rounded-2xl border-2 border-rose-300 bg-gradient-to-r from-rose-50 via-red-50 to-amber-50 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+          <i data-lucide="alarm-clock-off" class="w-5 h-5 animate-bounce"></i>
         </div>
-        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center">
-          <i data-lucide="files" class="w-6 h-6"></i>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-600 text-white">
+              ARTA Turnaround Alert
+            </span>
+            <h2 id="arta-overdue-title" class="text-sm font-extrabold text-rose-900">
+              0 Documents Overdue (Lagpas sa ARTA Limit!)
+            </h2>
+          </div>
+          <p id="arta-overdue-desc" class="text-xs text-rose-800/90 mt-0.5">
+            May mga dokumentong lampas na sa itinakdang turnaround time at kailangang i-follow up agad.
+          </p>
+        </div>
+      </div>
+      <button
+        id="btn-filter-overdue"
+        type="button"
+        class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition cursor-pointer shrink-0"
+      >
+        <i data-lucide="filter" class="w-3.5 h-3.5"></i>
+        <span>Show Overdue Only</span>
+      </button>
+    </div>
+
+    <!-- 1. KPI SUMMARY CARDS -->
+    <section aria-label="Document Summary Statistics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <!-- Total Documents -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Documents</p>
+          <p id="kpi-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">All logged slips</p>
+        </div>
+        <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center">
+          <i data-lucide="files" class="w-5 h-5"></i>
         </div>
       </div>
 
       <!-- Active / In-Transit -->
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex items-center justify-between">
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Active / In-Transit</p>
-          <p id="kpi-active" class="text-3xl font-extrabold text-emerald-700 mt-1">0</p>
-          <p class="text-xs text-slate-500 mt-1">Currently circulating in units</p>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Active / In-Transit</p>
+          <p id="kpi-active" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Circulating in units</p>
         </div>
-        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-          <i data-lucide="send" class="w-6 h-6"></i>
+        <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+          <i data-lucide="send" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <!-- Overdue / Delayed (ARTA) -->
+      <div id="kpi-card-overdue" class="bg-white rounded-2xl border border-amber-200/90 p-4 shadow-sm flex items-center justify-between cursor-pointer hover:bg-amber-50/40 transition" title="Click to filter overdue documents">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-700">ARTA Overdue</p>
+          <p id="kpi-overdue" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+          <p class="text-[11px] text-amber-700/80 mt-0.5">Lagpas turnaround</p>
+        </div>
+        <div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <i data-lucide="alarm-clock" class="w-5 h-5"></i>
         </div>
       </div>
 
       <!-- Returned (May Mali) -->
-      <div class="bg-white rounded-2xl border border-rose-200/90 p-5 shadow-sm flex items-center justify-between">
+      <div class="bg-white rounded-2xl border border-rose-200/90 p-4 shadow-sm flex items-center justify-between">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-wider text-rose-700">Returned (May Mali)</p>
-          <p id="kpi-returned" class="text-3xl font-extrabold text-rose-600 mt-1">0</p>
-          <p class="text-xs text-rose-600/80 mt-1">For correction / revision</p>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-rose-700">Returned (May Mali)</p>
+          <p id="kpi-returned" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
+          <p class="text-[11px] text-rose-600/80 mt-0.5">For correction</p>
         </div>
-        <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
-          <i data-lucide="undo-2" class="w-6 h-6"></i>
+        <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+          <i data-lucide="undo-2" class="w-5 h-5"></i>
         </div>
       </div>
 
       <!-- Completed / Filed -->
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex items-center justify-between">
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-wider text-[#14532d]">Completed / Filed</p>
-          <p id="kpi-completed" class="text-3xl font-extrabold text-[#14532d] mt-1">0</p>
-          <p class="text-xs text-slate-500 mt-1">Finalized &amp; archived</p>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-[#14532d]">Completed / Filed</p>
+          <p id="kpi-completed" class="text-2xl font-extrabold text-[#14532d] mt-1">0</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Finalized &amp; archived</p>
         </div>
-        <div class="w-12 h-12 rounded-2xl bg-green-50 text-[#14532d] flex items-center justify-center">
-          <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+        <div class="w-11 h-11 rounded-2xl bg-green-50 text-[#14532d] flex items-center justify-center">
+          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
         </div>
       </div>
     </section>
@@ -308,6 +404,7 @@
           >
             <option value="ALL">All Statuses</option>
             <option value="IN_PROGRESS">In Progress / Active</option>
+            <option value="OVERDUE">Overdue / Lagpas ARTA Limit</option>
             <option value="RETURNED">Returned (For Correction)</option>
             <option value="COMPLETED">Completed / Filed</option>
           </select>
@@ -317,14 +414,34 @@
 
     <!-- 3. DOCUMENT LIST TABLE / CARDS -->
     <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">Document Routing Registry</h2>
           <p class="text-xs text-slate-500">Click any document to view its visual roadmap, route to another unit, or print the official slip.</p>
         </div>
-        <span id="results-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
-          0 documents
-        </span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button
+            id="btn-open-batch-print"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition cursor-pointer"
+            title="Print 2 routing slips on 1 whole A4 bond paper (Top & Bottom)"
+          >
+            <i data-lucide="copy-plus" class="w-3.5 h-3.5 text-amber-700"></i>
+            <span>2-in-1 A4 Batch Print</span>
+          </button>
+          <button
+            id="btn-export-csv"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-[#14532d] border border-emerald-200 transition cursor-pointer"
+            title="Download Monthly Logbook & COA/ISO Audit Spreadsheet (.csv)"
+          >
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-700"></i>
+            <span>Export Excel (CSV)</span>
+          </button>
+          <span id="results-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            0 documents
+          </span>
+        </div>
       </div>
 
       <!-- Desktop Table View -->
@@ -333,9 +450,9 @@
           <thead>
             <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <th class="py-3.5 px-5">Reference Control No.</th>
-              <th class="py-3.5 px-4">Subject</th>
+              <th class="py-3.5 px-4">Subject &amp; Priority</th>
               <th class="py-3.5 px-4">Current Location</th>
-              <th class="py-3.5 px-4">Time Duration</th>
+              <th class="py-3.5 px-4">Time Duration &amp; ARTA</th>
               <th class="py-3.5 px-4">Status</th>
               <th class="py-3.5 px-4">Last Action Requested</th>
               <th class="py-3.5 px-4">Last Updated</th>
@@ -356,11 +473,11 @@
       <!-- Empty State -->
       <div id="empty-state" class="hidden py-14 px-6 text-center">
         <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-          <i data-lucide="folder-search" class="w-7 h-7"></i>
+          <i data-lucide="folder-plus" class="w-7 h-7"></i>
         </div>
-        <h3 class="text-sm font-bold text-slate-800">No documents found</h3>
+        <h3 class="text-sm font-bold text-slate-800">No routing slips found</h3>
         <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-          Try adjusting your search keywords, unit filter, or status filter — or create a new routing slip.
+          Click <strong>New Routing Slip</strong> above to create and print your document with its own unique QR code.
         </p>
       </div>
     </section>
@@ -392,6 +509,9 @@
             <span id="tracker-ref-no" class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950">
               PCA-R10-2026-001
             </span>
+            <span id="tracker-priority-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/15 text-white">
+              Regular (3-Day ARTA)
+            </span>
             <span id="tracker-status-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/15 text-white">
               In Progress
             </span>
@@ -417,6 +537,15 @@
           >
             <i data-lucide="printer" class="w-4 h-4"></i>
             <span class="hidden sm:inline">Print Routing Slip</span>
+          </button>
+          <button
+            id="btn-delete-doc"
+            type="button"
+            class="p-2 rounded-xl bg-rose-500/25 hover:bg-rose-600 text-rose-100 hover:text-white border border-rose-300/30 transition cursor-pointer"
+            title="Delete this routing slip permanently"
+            aria-label="Delete routing slip"
+          >
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
           </button>
           <button
             id="btn-close-tracker"
@@ -735,7 +864,7 @@
       <!-- Modal Form -->
       <form id="new-doc-form" class="p-6 space-y-4 overflow-y-auto">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div class="sm:col-span-2">
+          <div>
             <label for="new-ref-no" class="block text-xs font-semibold text-slate-700 mb-1">
               REFERENCE CONTROL NO. <span class="text-red-500">*</span>
             </label>
@@ -745,6 +874,28 @@
               required
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-mono text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
             />
+          </div>
+
+          <div>
+            <label for="new-priority" class="block text-xs font-semibold text-slate-700 mb-1">
+              ARTA TURNAROUND / PRIORITY <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="new-priority"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+            >
+              <option value="REGULAR">Regular (3-Day ARTA Standard)</option>
+              <option value="PRIORITY">Priority / Payroll / DV (24-Hr Target)</option>
+              <option value="URGENT">Urgent / Immediate (4-Hr Target)</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-2 -mt-2">
+            <p class="text-[11px] text-emerald-700 flex items-center gap-1">
+              <i data-lucide="qr-code" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>Auto-numbered &bull; A unique QR Code will automatically generate for this slip.</span>
+            </p>
           </div>
 
           <div class="sm:col-span-2">
@@ -852,17 +1003,36 @@
     </div>
   </div>
 
-  <!-- ==================== PRINTABLE OFFICIAL ROUTING SLIP MODAL ==================== -->
+  <!-- ==================== PRINTABLE OFFICIAL ROUTING SLIP MODAL (SINGLE HALF A4 & 2-IN-1 WHOLE A4) ==================== -->
   <div id="print-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
     <div id="print-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs no-print"></div>
 
-    <div class="relative bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+    <div class="relative bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[94vh] flex flex-col overflow-hidden">
       <!-- Print Modal Toolbar (Hidden when printing) -->
-      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between flex-wrap gap-2 shrink-0 no-print">
-        <div class="flex items-center gap-2">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between flex-wrap gap-2.5 shrink-0 no-print">
+        <div class="flex items-center gap-2 flex-wrap">
           <i data-lucide="printer" class="w-4 h-4 text-amber-400"></i>
-          <span class="text-sm font-semibold">Official PCA Region X Routing Slip — Half A4 (210mm &times; 148mm)</span>
+          <span id="print-modal-title" class="text-sm font-semibold">Official PCA Region X Routing Slip</span>
+
+          <!-- Layout Mode Switcher: Single Half A4 vs 2-in-1 Whole A4 -->
+          <div class="inline-flex rounded-lg bg-white/10 p-0.5 ml-1">
+            <button
+              id="btn-layout-single"
+              type="button"
+              class="px-2.5 py-1 rounded-md text-xs font-bold bg-amber-500 text-slate-950 transition cursor-pointer"
+            >
+              Single Half A4
+            </button>
+            <button
+              id="btn-layout-batch"
+              type="button"
+              class="px-2.5 py-1 rounded-md text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer"
+            >
+              2-in-1 Whole A4
+            </button>
+          </div>
         </div>
+
         <div class="flex items-center gap-2 flex-wrap">
           <label
             for="input-custom-bg"
@@ -897,7 +1067,7 @@
             class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer"
           >
             <i data-lucide="printer" class="w-3.5 h-3.5"></i>
-            <span>Print Half A4</span>
+            <span id="btn-print-now-label">Print Half A4</span>
           </button>
           <button
             id="btn-close-print"
@@ -909,147 +1079,266 @@
         </div>
       </div>
 
-      <!-- Printable Area (Exact Half A4 Bond Paper: 210mm x 148mm) -->
+      <!-- 2-in-1 Batch Selector Bar (Shown only when 2-in-1 Whole A4 is active) -->
+      <div id="batch-selector-bar" class="hidden bg-amber-50 border-b border-amber-200 px-5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs no-print">
+        <div class="flex items-center gap-2 font-semibold text-amber-900">
+          <i data-lucide="scissors" class="w-4 h-4 text-amber-700 shrink-0"></i>
+          <span>2-in-1 Whole A4 Mode (210mm &times; 297mm): Top Slip + Bottom Slip on 1 Bond Paper</span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <label for="select-first-doc" class="font-bold text-slate-700">Top:</label>
+          <select id="select-first-doc" class="px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-xs font-semibold text-slate-800 max-w-[200px]"></select>
+          <label for="select-second-doc" class="font-bold text-slate-700">Bottom:</label>
+          <select id="select-second-doc" class="px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-xs font-semibold text-slate-800 max-w-[220px]"></select>
+        </div>
+      </div>
+
+      <!-- Printable Area Wrapper -->
       <div class="overflow-auto p-5 bg-slate-200 flex-1 flex flex-col items-center">
         <div class="no-print mb-2 text-[11px] font-medium text-slate-600 flex items-center gap-1.5">
-          <i data-lucide="scissors" class="w-3.5 h-3.5 text-slate-500"></i>
-          <span>Formatted for <strong>Half A4 Bond Paper</strong> (210mm &times; 148mm). Default background: <code class="px-1 py-0.5 bg-slate-300/70 rounded font-mono text-[10px]">Blue Cute Illustrative Baptism Invitation.png</code> &bull; Enable "Background graphics" when printing.</span>
+          <i data-lucide="info" class="w-3.5 h-3.5 text-slate-500"></i>
+          <span>Default background: <code class="px-1 py-0.5 bg-slate-300/70 rounded font-mono text-[10px]">Blue Cute Illustrative Baptism Invitation.png</code> &bull; Enable <strong>"Background graphics"</strong> in browser print dialog.</span>
         </div>
 
-        <div id="print-area" class="half-a4-sheet mx-auto px-7 py-3 border border-slate-300 shadow-md text-black flex flex-col justify-between">
-          <!-- Local / Custom Background Layer (Loads saved upload or the default letterhead image) -->
-          <img
-            id="print-custom-bg-img"
-            alt="PCA Region X Letterhead Background"
-            class="hidden absolute inset-0 w-full h-full object-fill pointer-events-none z-0"
-          />
+        <div id="print-sheets-wrapper" class="flex flex-col items-center">
+          <!-- ==================== TOP SLIP (SLOT 1) ==================== -->
+          <div id="print-area" class="half-a4-sheet mx-auto px-7 py-3 border border-slate-300 shadow-md text-black flex flex-col justify-between">
+            <!-- Local / Custom Background Layer -->
+            <img
+              id="print-custom-bg-img"
+              alt="PCA Region X Letterhead Background"
+              class="hidden absolute inset-0 w-full h-full object-fill pointer-events-none z-0"
+            />
 
-          <!-- Built-in Vector Letterhead Background (Fallback if the default image is unavailable) -->
-          <div id="print-vector-bg" class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
-            <!-- Top-Left Layered Green & Gold Swoosh -->
-            <svg viewBox="0 0 360 110" preserveAspectRatio="none" class="absolute top-0 left-0 w-[86mm] h-[23mm]">
-              <path d="M0,0 L355,0 C255,34 125,22 0,108 Z" fill="#f59e0b" />
-              <path d="M0,0 L315,0 C220,25 110,16 0,72 Z" fill="#7cb342" />
-              <path d="M0,0 L245,0 C165,18 85,12 0,48 Z" fill="#14532d" />
-            </svg>
-
-            <!-- Bottom-Right Layered Green & Gold Swoosh -->
-            <svg viewBox="0 0 360 110" preserveAspectRatio="none" class="absolute bottom-0 right-0 w-[86mm] h-[22mm]">
-              <path d="M360,110 L5,110 C105,76 235,88 360,2 Z" fill="#f59e0b" />
-              <path d="M360,110 L45,110 C140,85 250,94 360,38 Z" fill="#7cb342" />
-              <path d="M360,110 L115,110 C195,92 275,98 360,62 Z" fill="#14532d" />
-              <path d="M360,110 L175,110 C240,98 300,102 360,82 Z" fill="#0f3d21" />
-            </svg>
-          </div>
-
-          <!-- Foreground Content Layer -->
-          <div class="relative z-10 flex flex-col h-full justify-between">
-            <!-- Official Header: Logos (Left) + Agency Title (Center) + QR Code (Right) -->
-            <div class="border-b-[1.5px] border-black pb-1 mb-1 flex items-center justify-between gap-2 pt-0.5">
-              <!-- Official Emblems Cluster (Acts as spacer when the background image is loaded so text won't overlap PNG logos) -->
-              <div id="print-vector-logos" class="shrink-0 min-w-[44mm] flex items-center gap-1.5 pl-1 pt-1">
-                <!-- Bagong Pilipinas Emblem -->
-                <svg viewBox="0 0 64 64" class="w-9 h-9">
-                  <circle cx="32" cy="30" r="19" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
-                  <path d="M13,30 A19,19 0 0,0 51,30 L32,30 Z" fill="#1d4ed8" />
-                  <path d="M18,38 A19,19 0 0,0 49,33 L32,30 Z" fill="#dc2626" />
-                  <circle cx="32" cy="25" r="7" fill="#facc15" />
-                  <g stroke="#facc15" stroke-width="2" stroke-linecap="round">
-                    <line x1="32" y1="11" x2="32" y2="16" />
-                    <line x1="21" y1="16" x2="25" y2="20" />
-                    <line x1="43" y1="16" x2="39" y2="20" />
-                    <line x1="17" y1="25" x2="22" y2="25" />
-                    <line x1="47" y1="25" x2="42" y2="25" />
-                  </g>
-                  <text x="32" y="59" text-anchor="middle" font-size="6.2" font-weight="900" fill="#1e3a8a" font-family="Inter, sans-serif">BAGONG PILIPINAS</text>
-                </svg>
-
-                <!-- DA 1898 Emblem -->
-                <svg viewBox="0 0 56 56" class="w-8 h-8">
-                  <circle cx="28" cy="28" r="24" fill="#ffffff" stroke="#15803d" stroke-width="1.5" />
-                  <path d="M28,12 L28,44 M21,20 C21,32 28,36 28,44 M35,20 C35,32 28,36 28,44 M16,26 C18,35 24,38 28,44 M40,26 C38,35 32,38 28,44" stroke="#15803d" stroke-width="2" fill="none" stroke-linecap="round" />
-                  <circle cx="28" cy="14" r="2.2" fill="#eab308" />
-                  <circle cx="22" cy="18" r="2" fill="#eab308" />
-                  <circle cx="34" cy="18" r="2" fill="#eab308" />
-                  <text x="28" y="51" text-anchor="middle" font-size="6" font-weight="800" fill="#14532d" font-family="Inter, sans-serif">DA 1898</text>
-                </svg>
-
-                <!-- PCA Emblem (Half Yellow / Half Green Coconut) -->
-                <svg viewBox="0 0 48 48" class="w-7 h-7">
-                  <circle cx="24" cy="24" r="21" fill="#15803d" />
-                  <path d="M24,3 A21,21 0 0,0 24,45 Z" fill="#facc15" stroke="#14532d" stroke-width="1.5" />
-                  <path d="M24,10 A14,14 0 0,0 24,38 Z" fill="#ffffff" stroke="#14532d" stroke-width="1.2" />
-                  <line x1="24" y1="3" x2="24" y2="45" stroke="#14532d" stroke-width="1.5" />
-                </svg>
-              </div>
-
-              <!-- Official Agency Header Text (Matches PCA Region X Official Header Layout) -->
-              <div class="flex-1 text-center font-serif leading-[1.2] text-black">
-                <p class="text-[8.5px] tracking-wide uppercase">REPUBLIC OF THE PHILIPPINES</p>
-                <p class="text-[10.5px] font-bold tracking-wide uppercase">DEPARTMENT OF AGRICULTURE</p>
-                <p class="text-[11.5px] font-extrabold tracking-wide uppercase">PHILIPPINE COCONUT AUTHORITY X</p>
-                <p class="text-[8px] mt-0.5">#30 Sotero Daumar St., Barangay 39, Cagayan de Oro City, 9000 Philippines</p>
-                <p class="text-[8px]">Tel. Nos.: (088) 859-2677</p>
-                <p class="text-[8px]">
-                  Email Address:
-                  <a href="mailto:pca_regionx@pca.gov.ph" class="text-blue-700 underline">pca_regionx@pca.gov.ph</a>
-                </p>
-              </div>
-
-              <!-- QR Code Box for Direct Roadmap Redirect -->
-              <div class="shrink-0 flex flex-col items-center justify-center border border-black p-1.5 bg-white">
-                <div id="print-qr-code" class="w-[72px] h-[72px] flex items-center justify-center"></div>
-                <span class="text-[6.2px] font-extrabold uppercase tracking-tight mt-0.5 text-center leading-none">Scan Roadmap</span>
-              </div>
+            <!-- Built-in Vector Letterhead Background (Fallback if image unavailable) -->
+            <div id="print-vector-bg" class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+              <svg viewBox="0 0 360 110" preserveAspectRatio="none" class="absolute top-0 left-0 w-[86mm] h-[23mm]">
+                <path d="M0,0 L355,0 C255,34 125,22 0,108 Z" fill="#f59e0b" />
+                <path d="M0,0 L315,0 C220,25 110,16 0,72 Z" fill="#7cb342" />
+                <path d="M0,0 L245,0 C165,18 85,12 0,48 Z" fill="#14532d" />
+              </svg>
+              <svg viewBox="0 0 360 110" preserveAspectRatio="none" class="absolute bottom-0 right-0 w-[86mm] h-[22mm]">
+                <path d="M360,110 L5,110 C105,76 235,88 360,2 Z" fill="#f59e0b" />
+                <path d="M360,110 L45,110 C140,85 250,94 360,38 Z" fill="#7cb342" />
+                <path d="M360,110 L115,110 C195,92 275,98 360,62 Z" fill="#14532d" />
+                <path d="M360,110 L175,110 C240,98 300,102 360,82 Z" fill="#0f3d21" />
+              </svg>
             </div>
 
-            <!-- Title & Ref Info Compact Bar -->
-            <div class="flex items-center justify-between gap-2 mb-0.5">
-              <h2 class="text-[10.5px] font-extrabold tracking-widest uppercase">ROUTING SLIP</h2>
-              <div class="text-[8.5px] flex items-center gap-3">
-                <span><strong>REF. CONTROL NO.:</strong> <span id="print-ref-no" class="font-mono font-bold"></span></span>
-                <span><strong>STATUS:</strong> <span id="print-status" class="font-bold uppercase"></span></span>
-              </div>
-            </div>
+            <!-- Foreground Content Layer -->
+            <div class="relative z-10 flex flex-col h-full justify-between">
+              <div class="border-b-[1.5px] border-black pb-1 mb-1 flex items-center justify-between gap-2 pt-0.5">
+                <div id="print-vector-logos" class="shrink-0 min-w-[44mm] flex items-center gap-1.5 pl-1 pt-1">
+                  <svg viewBox="0 0 64 64" class="w-9 h-9">
+                    <circle cx="32" cy="30" r="19" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+                    <path d="M13,30 A19,19 0 0,0 51,30 L32,30 Z" fill="#1d4ed8" />
+                    <path d="M18,38 A19,19 0 0,0 49,33 L32,30 Z" fill="#dc2626" />
+                    <circle cx="32" cy="25" r="7" fill="#facc15" />
+                    <g stroke="#facc15" stroke-width="2" stroke-linecap="round">
+                      <line x1="32" y1="11" x2="32" y2="16" />
+                      <line x1="21" y1="16" x2="25" y2="20" />
+                      <line x1="43" y1="16" x2="39" y2="20" />
+                      <line x1="17" y1="25" x2="22" y2="25" />
+                      <line x1="47" y1="25" x2="42" y2="25" />
+                    </g>
+                    <text x="32" y="59" text-anchor="middle" font-size="6.2" font-weight="900" fill="#1e3a8a" font-family="Inter, sans-serif">BAGONG PILIPINAS</text>
+                  </svg>
+                  <svg viewBox="0 0 56 56" class="w-8 h-8">
+                    <circle cx="28" cy="28" r="24" fill="#ffffff" stroke="#15803d" stroke-width="1.5" />
+                    <path d="M28,12 L28,44 M21,20 C21,32 28,36 28,44 M35,20 C35,32 28,36 28,44 M16,26 C18,35 24,38 28,44 M40,26 C38,35 32,38 28,44" stroke="#15803d" stroke-width="2" fill="none" stroke-linecap="round" />
+                    <circle cx="28" cy="14" r="2.2" fill="#eab308" />
+                    <circle cx="22" cy="18" r="2" fill="#eab308" />
+                    <circle cx="34" cy="18" r="2" fill="#eab308" />
+                    <text x="28" y="51" text-anchor="middle" font-size="6" font-weight="800" fill="#14532d" font-family="Inter, sans-serif">DA 1898</text>
+                  </svg>
+                  <svg viewBox="0 0 48 48" class="w-7 h-7">
+                    <circle cx="24" cy="24" r="21" fill="#15803d" />
+                    <path d="M24,3 A21,21 0 0,0 24,45 Z" fill="#facc15" stroke="#14532d" stroke-width="1.5" />
+                    <path d="M24,10 A14,14 0 0,0 24,38 Z" fill="#ffffff" stroke="#14532d" stroke-width="1.2" />
+                    <line x1="24" y1="3" x2="24" y2="45" stroke="#14532d" stroke-width="1.5" />
+                  </svg>
+                </div>
 
-            <div class="text-[8.5px] mb-1 border border-black px-2 py-0.5 bg-white/90">
-              <span class="font-bold">SUBJECT:</span>
-              <span id="print-subject" class="ml-1 font-medium"></span>
-            </div>
+                <div class="flex-1 text-center font-serif leading-[1.2] text-black">
+                  <p class="text-[8.5px] tracking-wide uppercase">REPUBLIC OF THE PHILIPPINES</p>
+                  <p class="text-[10.5px] font-bold tracking-wide uppercase">DEPARTMENT OF AGRICULTURE</p>
+                  <p class="text-[11.5px] font-extrabold tracking-wide uppercase">PHILIPPINE COCONUT AUTHORITY X</p>
+                  <p class="text-[8px] mt-0.5">#30 Sotero Daumar St., Barangay 39, Cagayan de Oro City, 9000 Philippines</p>
+                  <p class="text-[8px]">Tel. Nos.: (088) 859-2677</p>
+                  <p class="text-[8px]">
+                    Email Address:
+                    <a href="mailto:pca_regionx@pca.gov.ph" class="text-blue-700 underline">pca_regionx@pca.gov.ph</a>
+                  </p>
+                </div>
 
-            <!-- Official 7-Column Routing Table (Compact for Half A4) -->
-            <div class="flex-1 overflow-hidden">
-              <table class="w-full border-collapse border border-black text-[7.6px] bg-white/90">
-                <thead>
-                  <tr class="bg-slate-100/95 text-center font-bold leading-tight">
-                    <th class="border border-black p-0.5 w-[16%]">FROM<br /><span class="font-normal text-[6.8px]">(Unit &amp; Last Name)</span></th>
-                    <th class="border border-black p-0.5 w-[16%]">FOR/TO<br /><span class="font-normal text-[6.8px]">(Unit &amp; Last Name)</span></th>
-                    <th class="border border-black p-0.5 w-[10%]">DATE</th>
-                    <th class="border border-black p-0.5 w-[11%]">TIME &amp; DURATION</th>
-                    <th class="border border-black p-0.5 w-[13%]">SENDER<br /><span class="font-normal text-[6.8px]">(Signature)</span></th>
-                    <th class="border border-black p-0.5 w-[6%]">ACT.<br />NO.</th>
-                    <th class="border border-black p-0.5 w-[28%]">COMMENTS/REMARKS</th>
-                  </tr>
-                </thead>
-                <tbody id="print-table-body">
-                  <!-- Populated dynamically + blank continuation rows -->
-                </tbody>
-              </table>
-            </div>
-
-            <!-- Action Requested Legend (1-16) + Official Note -->
-            <div class="mt-1 space-y-0.5">
-              <div class="border border-black px-2 py-1 bg-white/90">
-                <p class="text-[7px] font-bold uppercase mb-0.5">ACTION REQUESTED:</p>
-                <div id="print-actions-legend" class="grid grid-cols-4 gap-x-2 gap-y-0 text-[6.8px] leading-[1.2]">
-                  <!-- Populated dynamically -->
+                <div class="shrink-0 flex flex-col items-center justify-center border border-black p-1.5 bg-white">
+                  <div id="print-qr-code" class="w-[72px] h-[72px] flex items-center justify-center"></div>
+                  <span class="text-[6.2px] font-extrabold uppercase tracking-tight mt-0.5 text-center leading-none">Scan Roadmap</span>
                 </div>
               </div>
 
-              <!-- Official Note -->
-              <p class="text-[6.8px] italic leading-tight text-slate-800 pr-24">
-                <strong>Note:</strong> Do not annotate this form with actions such as APPROVAL, DISAPPROVAL, CONCURRENCE, or any similar remarks. All endorsements or decisions must be recorded through the prescribed channels.
-              </p>
+              <div class="flex items-center justify-between gap-2 mb-0.5">
+                <h2 class="text-[10.5px] font-extrabold tracking-widest uppercase">ROUTING SLIP</h2>
+                <div class="text-[8.5px] flex items-center gap-3">
+                  <span><strong>REF. CONTROL NO.:</strong> <span id="print-ref-no" class="font-mono font-bold"></span></span>
+                  <span><strong>STATUS:</strong> <span id="print-status" class="font-bold uppercase"></span></span>
+                </div>
+              </div>
+
+              <div class="text-[8.5px] mb-1 border border-black px-2 py-0.5 bg-white/90">
+                <span class="font-bold">SUBJECT:</span>
+                <span id="print-subject" class="ml-1 font-medium"></span>
+              </div>
+
+              <div class="flex-1 overflow-hidden">
+                <table class="w-full border-collapse border border-black text-[7.6px] bg-white/90">
+                  <thead>
+                    <tr class="bg-slate-100/95 text-center font-bold leading-tight">
+                      <th class="border border-black p-0.5 w-[16%]">FROM<br /><span class="font-normal text-[6.8px]">(Unit &amp; Last Name)</span></th>
+                      <th class="border border-black p-0.5 w-[16%]">FOR/TO<br /><span class="font-normal text-[6.8px]">(Unit &amp; Last Name)</span></th>
+                      <th class="border border-black p-0.5 w-[10%]">DATE</th>
+                      <th class="border border-black p-0.5 w-[11%]">TIME &amp; DURATION</th>
+                      <th class="border border-black p-0.5 w-[13%]">SENDER<br /><span class="font-normal text-[6.8px]">(Signature)</span></th>
+                      <th class="border border-black p-0.5 w-[6%]">ACT.<br />NO.</th>
+                      <th class="border border-black p-0.5 w-[28%]">COMMENTS/REMARKS</th>
+                    </tr>
+                  </thead>
+                  <tbody id="print-table-body"></tbody>
+                </table>
+              </div>
+
+              <div class="mt-1 space-y-0.5">
+                <div class="border border-black px-2 py-1 bg-white/90">
+                  <p class="text-[7px] font-bold uppercase mb-0.5">ACTION REQUESTED:</p>
+                  <div id="print-actions-legend" class="grid grid-cols-4 gap-x-2 gap-y-0 text-[6.8px] leading-[1.2]"></div>
+                </div>
+                <p class="text-[6.8px] italic leading-tight text-slate-800 pr-24">
+                  <strong>Note:</strong> Do not annotate this form with actions such as APPROVAL, DISAPPROVAL, CONCURRENCE, or any similar remarks. All endorsements or decisions must be recorded through the prescribed channels.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cut Line Divider in Preview (Hidden in Single Mode) -->
+          <div id="print-cut-divider" class="hidden w-[210mm] py-1.5 text-center text-[10px] font-bold tracking-widest text-slate-500 border-y border-dashed border-slate-400 bg-slate-100 select-none no-print">
+            &#9986; &mdash; &mdash; &mdash; CUT HERE (HALF A4 BOND PAPER) &mdash; &mdash; &mdash; &#9986;
+          </div>
+
+          <!-- ==================== BOTTOM SLIP (SLOT 2 — 2-IN-1 BATCH PRINT) ==================== -->
+          <div id="print-area-2" class="hidden half-a4-sheet mx-auto px-7 py-3 border border-slate-300 shadow-md text-black flex-col justify-between">
+            <!-- Local / Custom Background Layer -->
+            <img
+              id="print-custom-bg-img-2"
+              alt="PCA Region X Letterhead Background"
+              class="hidden absolute inset-0 w-full h-full object-fill pointer-events-none z-0"
+            />
+
+            <!-- Built-in Vector Letterhead Background -->
+            <div id="print-vector-bg-2" class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+              <svg viewBox="0 0 360 110" preserveAspectRatio="none" class="absolute top-0 left-0 w-[86mm] h-[23mm]">
+                <path d="M0,0 L355,0 C255,34 125,22 0,108 Z" fill="#f59e0b" />
+                <path d="M0,0 L315,0 C220,25 110,16 0,72 Z" fill="#7cb342" />
+                <path d="M0,0 L245,0 C165,18 85,12 0,48 Z" fill="#14532d" />
+              </svg>
+              <svg viewBox="0 0 360 110" preserveAspectRatio="none" class="absolute bottom-0 right-0 w-[86mm] h-[22mm]">
+                <path d="M360,110 L5,110 C105,76 235,88 360,2 Z" fill="#f59e0b" />
+                <path d="M360,110 L45,110 C140,85 250,94 360,38 Z" fill="#7cb342" />
+                <path d="M360,110 L115,110 C195,92 275,98 360,62 Z" fill="#14532d" />
+                <path d="M360,110 L175,110 C240,98 300,102 360,82 Z" fill="#0f3d21" />
+              </svg>
+            </div>
+
+            <!-- Foreground Content Layer -->
+            <div class="relative z-10 flex flex-col h-full justify-between">
+              <div class="border-b-[1.5px] border-black pb-1 mb-1 flex items-center justify-between gap-2 pt-0.5">
+                <div id="print-vector-logos-2" class="shrink-0 min-w-[44mm] flex items-center gap-1.5 pl-1 pt-1">
+                  <svg viewBox="0 0 64 64" class="w-9 h-9">
+                    <circle cx="32" cy="30" r="19" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+                    <path d="M13,30 A19,19 0 0,0 51,30 L32,30 Z" fill="#1d4ed8" />
+                    <path d="M18,38 A19,19 0 0,0 49,33 L32,30 Z" fill="#dc2626" />
+                    <circle cx="32" cy="25" r="7" fill="#facc15" />
+                    <g stroke="#facc15" stroke-width="2" stroke-linecap="round">
+                      <line x1="32" y1="11" x2="32" y2="16" />
+                      <line x1="21" y1="16" x2="25" y2="20" />
+                      <line x1="43" y1="16" x2="39" y2="20" />
+                      <line x1="17" y1="25" x2="22" y2="25" />
+                      <line x1="47" y1="25" x2="42" y2="25" />
+                    </g>
+                    <text x="32" y="59" text-anchor="middle" font-size="6.2" font-weight="900" fill="#1e3a8a" font-family="Inter, sans-serif">BAGONG PILIPINAS</text>
+                  </svg>
+                  <svg viewBox="0 0 56 56" class="w-8 h-8">
+                    <circle cx="28" cy="28" r="24" fill="#ffffff" stroke="#15803d" stroke-width="1.5" />
+                    <path d="M28,12 L28,44 M21,20 C21,32 28,36 28,44 M35,20 C35,32 28,36 28,44 M16,26 C18,35 24,38 28,44 M40,26 C38,35 32,38 28,44" stroke="#15803d" stroke-width="2" fill="none" stroke-linecap="round" />
+                    <circle cx="28" cy="14" r="2.2" fill="#eab308" />
+                    <circle cx="22" cy="18" r="2" fill="#eab308" />
+                    <circle cx="34" cy="18" r="2" fill="#eab308" />
+                    <text x="28" y="51" text-anchor="middle" font-size="6" font-weight="800" fill="#14532d" font-family="Inter, sans-serif">DA 1898</text>
+                  </svg>
+                  <svg viewBox="0 0 48 48" class="w-7 h-7">
+                    <circle cx="24" cy="24" r="21" fill="#15803d" />
+                    <path d="M24,3 A21,21 0 0,0 24,45 Z" fill="#facc15" stroke="#14532d" stroke-width="1.5" />
+                    <path d="M24,10 A14,14 0 0,0 24,38 Z" fill="#ffffff" stroke="#14532d" stroke-width="1.2" />
+                    <line x1="24" y1="3" x2="24" y2="45" stroke="#14532d" stroke-width="1.5" />
+                  </svg>
+                </div>
+
+                <div class="flex-1 text-center font-serif leading-[1.2] text-black">
+                  <p class="text-[8.5px] tracking-wide uppercase">REPUBLIC OF THE PHILIPPINES</p>
+                  <p class="text-[10.5px] font-bold tracking-wide uppercase">DEPARTMENT OF AGRICULTURE</p>
+                  <p class="text-[11.5px] font-extrabold tracking-wide uppercase">PHILIPPINE COCONUT AUTHORITY X</p>
+                  <p class="text-[8px] mt-0.5">#30 Sotero Daumar St., Barangay 39, Cagayan de Oro City, 9000 Philippines</p>
+                  <p class="text-[8px]">Tel. Nos.: (088) 859-2677</p>
+                  <p class="text-[8px]">
+                    Email Address:
+                    <a href="mailto:pca_regionx@pca.gov.ph" class="text-blue-700 underline">pca_regionx@pca.gov.ph</a>
+                  </p>
+                </div>
+
+                <div class="shrink-0 flex flex-col items-center justify-center border border-black p-1.5 bg-white">
+                  <div id="print-qr-code-2" class="w-[72px] h-[72px] flex items-center justify-center"></div>
+                  <span class="text-[6.2px] font-extrabold uppercase tracking-tight mt-0.5 text-center leading-none">Scan Roadmap</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 mb-0.5">
+                <h2 class="text-[10.5px] font-extrabold tracking-widest uppercase">ROUTING SLIP</h2>
+                <div class="text-[8.5px] flex items-center gap-3">
+                  <span><strong>REF. CONTROL NO.:</strong> <span id="print-ref-no-2" class="font-mono font-bold"></span></span>
+                  <span><strong>STATUS:</strong> <span id="print-status-2" class="font-bold uppercase"></span></span>
+                </div>
+              </div>
+
+              <div class="text-[8.5px] mb-1 border border-black px-2 py-0.5 bg-white/90">
+                <span class="font-bold">SUBJECT:</span>
+                <span id="print-subject-2" class="ml-1 font-medium"></span>
+              </div>
+
+              <div class="flex-1 overflow-hidden">
+                <table class="w-full border-collapse border border-black text-[7.6px] bg-white/90">
+                  <thead>
+                    <tr class="bg-slate-100/95 text-center font-bold leading-tight">
+                      <th class="border border-black p-0.5 w-[16%]">FROM<br /><span class="font-normal text-[6.8px]">(Unit &amp; Last Name)</span></th>
+                      <th class="border border-black p-0.5 w-[16%]">FOR/TO<br /><span class="font-normal text-[6.8px]">(Unit &amp; Last Name)</span></th>
+                      <th class="border border-black p-0.5 w-[10%]">DATE</th>
+                      <th class="border border-black p-0.5 w-[11%]">TIME &amp; DURATION</th>
+                      <th class="border border-black p-0.5 w-[13%]">SENDER<br /><span class="font-normal text-[6.8px]">(Signature)</span></th>
+                      <th class="border border-black p-0.5 w-[6%]">ACT.<br />NO.</th>
+                      <th class="border border-black p-0.5 w-[28%]">COMMENTS/REMARKS</th>
+                    </tr>
+                  </thead>
+                  <tbody id="print-table-body-2"></tbody>
+                </table>
+              </div>
+
+              <div class="mt-1 space-y-0.5">
+                <div class="border border-black px-2 py-1 bg-white/90">
+                  <p class="text-[7px] font-bold uppercase mb-0.5">ACTION REQUESTED:</p>
+                  <div id="print-actions-legend-2" class="grid grid-cols-4 gap-x-2 gap-y-0 text-[6.8px] leading-[1.2]"></div>
+                </div>
+                <p class="text-[6.8px] italic leading-tight text-slate-800 pr-24">
+                  <strong>Note:</strong> Do not annotate this form with actions such as APPROVAL, DISAPPROVAL, CONCURRENCE, or any similar remarks. All endorsements or decisions must be recorded through the prescribed channels.
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -1057,78 +1346,34 @@
     </div>
   </div>
 
-  <!-- ==================== CUSTOM CONFIRMATION MODAL (Reset Sample Data) ==================== -->
-  <div id="confirm-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
-    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs" id="confirm-backdrop"></div>
+  <!-- ==================== CUSTOM DELETE CONFIRMATION MODAL ==================== -->
+  <div id="delete-confirm-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
+    <div id="delete-confirm-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
     <div class="relative bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
         </div>
         <div>
-          <h3 class="text-sm font-bold text-slate-900">Reset Sample Data?</h3>
-          <p class="text-xs text-slate-500 mt-0.5">This will restore the 4 default sample documents in Supabase and clear any custom entries.</p>
+          <h3 class="text-sm font-bold text-slate-900">Delete Routing Slip?</h3>
+          <p id="delete-confirm-text" class="text-xs text-slate-500 mt-0.5">
+            This will permanently remove this document from the registry and Supabase database.
+          </p>
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
-        <button id="btn-cancel-confirm" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+        <button id="btn-cancel-delete" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
           Cancel
         </button>
-        <button id="btn-proceed-reset" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white transition cursor-pointer">
-          Yes, Reset Data
+        <button id="btn-proceed-delete" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer">
+          Yes, Delete
         </button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== QR BASE URL & SUPABASE STATUS MODAL ==================== -->
-  <div id="cloud-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
-    <div id="cloud-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
-    <div class="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
-      <div class="bg-[#14532d] text-white px-5 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <i data-lucide="database" class="w-5 h-5 text-amber-300"></i>
-          <h3 class="text-sm font-bold">Supabase Database &amp; QR Settings</h3>
-        </div>
-        <button id="btn-close-cloud-modal" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <form id="cloud-settings-form" class="p-5 space-y-4">
-        <div id="supabase-connection-card" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900 space-y-1">
-          <p class="font-bold flex items-center gap-1.5">
-            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-700"></i>
-            <span>Supabase Cloud Database Configured</span>
-          </p>
-          <p class="font-mono text-[11px] text-emerald-800 break-all">https://scouoihzispksszdnfof.supabase.co</p>
-          <p class="text-[11px] text-emerald-700">Table: <code class="font-mono font-bold">public.routing_documents</code> &bull; All 6 units &amp; QR scans sync live.</p>
-        </div>
-
-        <div>
-          <label for="input-qr-base-url" class="block text-xs font-semibold text-slate-700 mb-1">
-            Public Website URL (for QR Code Redirect)
-          </label>
-          <input
-            id="input-qr-base-url"
-            type="url"
-            placeholder="https://joashrautraut.github.io/PCAR10-RoutingSlip/"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
-          />
-          <p class="text-[11px] text-slate-500 mt-1">Used when printing from local VS Code so phones open your live GitHub Pages site.</p>
-        </div>
-
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          <button id="btn-cancel-cloud" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
-            Close
-          </button>
-          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#14532d] hover:bg-[#15803d] text-white transition cursor-pointer">
-            <i data-lucide="save" class="w-3.5 h-3.5"></i>
-            <span>Save &amp; Re-Sync</span>
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <!-- ==================== INCOMING DOCUMENT POPUP ALERT CONTAINER ==================== -->
+  <div id="incoming-alert-container" class="fixed top-20 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none"></div>
 
   <!-- ==================== TOAST NOTIFICATION ==================== -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -1136,29 +1381,99 @@
   <!-- ==================== APPLICATION SCRIPT ==================== -->
   <script>
     // =========================================================================
-    // 1. CONSTANTS, SUPABASE CONFIG & OFFICIAL PCA REGION X CONFIGURATION
+    // 1. CONSTANTS, SAFE STORAGE & SUPABASE CONFIG
     // =========================================================================
     const SUPABASE_URL = 'https://scouoihzispksszdnfof.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_z1shwMZDsZ-jsUsdMmML3Q_O5_s8Pj2';
     const SUPABASE_TABLE = 'routing_documents';
 
     const STORAGE_KEY = 'pca_r10_routing_docs_v2';
-    const QR_BASE_URL_KEY = 'pca_r10_qr_base_url_v1';
+    const MY_UNIT_KEY = 'pca_r10_my_unit_station_v1';
+    const SOUND_ENABLED_KEY = 'pca_r10_sound_enabled_v1';
     const DEFAULT_PUBLIC_SITE_URL = 'https://joashrautraut.github.io/PCAR10-RoutingSlip/';
 
-    const supabaseClient =
-      typeof window.supabase !== 'undefined'
-        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
-        : null;
+    // Safe localStorage wrappers (prevents SecurityError crashes inside sandboxed iframes)
+    function safeStorageGet(key) {
+      try {
+        return window.localStorage ? window.localStorage.getItem(key) : null;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function safeStorageSet(key, value) {
+      try {
+        if (window.localStorage) window.localStorage.setItem(key, value);
+      } catch (err) {
+        // Ignore storage quota or sandbox restrictions
+      }
+    }
+
+    function safeStorageRemove(key) {
+      try {
+        if (window.localStorage) window.localStorage.removeItem(key);
+      } catch (err) {
+        // Ignore sandbox restrictions
+      }
+    }
+
+    // Safe Lucide icon renderer
+    function safeRenderIcons(options) {
+      try {
+        if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+          if (options) {
+            lucide.createIcons(options);
+          } else {
+            lucide.createIcons();
+          }
+        }
+      } catch (err) {
+        console.warn('Icon render skipped:', err);
+      }
+    }
+
+    // Initialize Supabase client safely without auth session locks/localStorage
+    let supabaseClient = null;
+    try {
+      if (typeof window.supabase !== 'undefined' && typeof window.supabase.createClient === 'function') {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
+        });
+      }
+    } catch (err) {
+      console.warn('Supabase client init skipped:', err);
+      supabaseClient = null;
+    }
 
     const UNITS = [
       { id: 'ORM', name: 'ORM (Office of Regional Manager)', short: 'ORM', color: 'bg-emerald-100 text-emerald-900 border-emerald-200' },
-      { id: 'Technical Unit', name: 'Technical Unit', short: 'Technical Unit', color: 'bg-teal-100 text-teal-900 border-teal-200' },
+      { id: 'TU', name: 'TU (Technical Unit)', short: 'TU', color: 'bg-teal-100 text-teal-900 border-teal-200' },
       { id: 'AU', name: 'AU (Administrative Unit)', short: 'AU', color: 'bg-blue-100 text-blue-900 border-blue-200' },
       { id: 'FU', name: 'FU (Accounting Unit)', short: 'FU', color: 'bg-amber-100 text-amber-900 border-amber-200' },
       { id: 'Disbursing', name: 'Disbursing', short: 'Disbursing', color: 'bg-purple-100 text-purple-900 border-purple-200' },
-      { id: 'CPRO', name: 'CPRO (Regulatory)', short: 'CPRO', color: 'bg-rose-100 text-rose-900 border-rose-200' },
+      { id: 'CPRO', name: 'Regulatory (CPRO)', short: 'CPRO', color: 'bg-rose-100 text-rose-900 border-rose-200' },
     ];
+
+    // Originating Provincial / Satellite Offices included in the FROM dropdown for new routing slips
+    const ORIGIN_PROVINCES = [
+      { id: 'Bukidnon Satellite Office', name: 'Bukidnon Satellite Office', short: 'Bukidnon SO', color: 'bg-lime-100 text-lime-900 border-lime-200' },
+      { id: 'Camiguin Satellite Office', name: 'Camiguin Satellite Office', short: 'Camiguin SO', color: 'bg-cyan-100 text-cyan-900 border-cyan-200' },
+      { id: 'Lanao del Norte', name: 'Lanao del Norte', short: 'Lanao del Norte', color: 'bg-indigo-100 text-indigo-900 border-indigo-200' },
+      { id: 'Misamis Oriental', name: 'Misamis Oriental', short: 'Misamis Or.', color: 'bg-orange-100 text-orange-900 border-orange-200' },
+      { id: 'Misamis Occidental', name: 'Misamis Occidental', short: 'Misamis Occ.', color: 'bg-fuchsia-100 text-fuchsia-900 border-fuchsia-200' },
+    ];
+
+    function normalizeUnitId(unitId) {
+      if (!unitId) return unitId;
+      const trimmed = String(unitId).trim();
+      if (trimmed === 'Technical Unit' || trimmed === 'TU (Technical Unit)') return 'TU';
+      if (trimmed === 'CPRO (Regulatory)' || trimmed === 'Regulatory (CPRO)') return 'CPRO';
+      return trimmed;
+    }
 
     const ACTIONS = [
       { no: 1, label: 'Approval/Signature' },
@@ -1179,171 +1494,35 @@
       { no: 16, label: 'Dispatch to Addressee' },
     ];
 
-    // Pre-populated realistic sample documents across PCA Region X units
-    const DEFAULT_SAMPLE_DOCS = [
-      {
-        id: 'doc-1',
-        refNo: 'PCA-R10-2026-001',
-        subject: 'Regional Travel Order — Field Monitoring of Coconut Seedlings in Bukidnon & Misamis Oriental',
-        status: 'IN_PROGRESS',
-        currentUnit: 'ORM',
-        createdAt: '2026-12-10T08:30:00Z',
-        history: [
-          {
-            type: 'forward',
-            fromUnit: 'Technical Unit',
-            fromPerson: 'Mendoza',
-            toUnit: 'AU',
-            toPerson: 'Bautista',
-            date: '2026-12-10',
-            time: '08:30',
-            sender: 'Mendoza',
-            actionNo: 2,
-            remarks: 'Submitted itinerary and list of field personnel for administrative verification.',
-          },
-          {
-            type: 'return',
-            returnReason: 'Missing Signature / Initial',
-            fromUnit: 'AU',
-            fromPerson: 'Bautista',
-            toUnit: 'Technical Unit',
-            toPerson: 'Mendoza',
-            date: '2026-12-10',
-            time: '15:10',
-            sender: 'Bautista',
-            actionNo: 14,
-            remarks: 'Returned to Technical Unit: Missing Division Chief initial on Page 2 itinerary.',
-          },
-          {
-            type: 'resubmit',
-            fromUnit: 'Technical Unit',
-            fromPerson: 'Mendoza',
-            toUnit: 'AU',
-            toPerson: 'Bautista',
-            date: '2026-12-11',
-            time: '09:05',
-            sender: 'Mendoza',
-            actionNo: 2,
-            remarks: 'Resubmitted with complete Division Chief initial and updated vehicle request.',
-          },
-          {
-            type: 'forward',
-            fromUnit: 'AU',
-            fromPerson: 'Bautista',
-            toUnit: 'ORM',
-            toPerson: 'Villanueva',
-            date: '2026-12-11',
-            time: '14:15',
-            sender: 'Bautista',
-            actionNo: 1,
-            remarks: 'Verified travel dates and vehicle assignment. Forwarded to ORM for signature.',
-          },
-        ],
+    const PRIORITY_CONFIG = {
+      REGULAR: {
+        id: 'REGULAR',
+        label: 'Regular (3-Day ARTA)',
+        short: 'Regular',
+        limitHours: 72,
+        warnHours: 48,
+        overdueText: 'OVERDUE • Lagpas 3 Days na!',
+        badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
       },
-      {
-        id: 'doc-2',
-        refNo: 'PCA-R10-2026-002',
-        subject: 'Disbursement Voucher — Monthly Regional Office Electricity & Water Utilities (November 2026)',
-        status: 'RETURNED',
-        currentUnit: 'AU',
-        createdAt: '2026-12-09T09:10:00Z',
-        history: [
-          {
-            type: 'forward',
-            fromUnit: 'AU',
-            fromPerson: 'Ramos',
-            toUnit: 'FU',
-            toPerson: 'Castro',
-            date: '2026-12-09',
-            time: '09:10',
-            sender: 'Ramos',
-            actionNo: 2,
-            remarks: 'Attached original billing statements and ORS for accounting review.',
-          },
-          {
-            type: 'return',
-            returnReason: 'Wrong Computation / Amount',
-            fromUnit: 'FU',
-            fromPerson: 'Castro',
-            toUnit: 'AU',
-            toPerson: 'Ramos',
-            date: '2026-12-12',
-            time: '11:25',
-            sender: 'Castro',
-            actionNo: 8,
-            remarks: 'Discrepancy of Php 1,420.50 between ORS total and MORESCO electric bill. Please recompute DV and attach certified true copy of previous receipt.',
-          },
-        ],
+      PRIORITY: {
+        id: 'PRIORITY',
+        label: 'Priority / Payroll / DV (24-Hr)',
+        short: 'Priority / DV',
+        limitHours: 24,
+        warnHours: 16,
+        overdueText: 'OVERDUE • Lagpas 24h na!',
+        badgeClass: 'bg-amber-100 text-amber-900 border-amber-200',
       },
-      {
-        id: 'doc-3',
-        refNo: 'PCA-R10-2026-003',
-        subject: 'Q4 Coconut Nursery Accomplishment & Seednut Distribution Technical Report',
-        status: 'IN_PROGRESS',
-        currentUnit: 'Technical Unit',
-        createdAt: '2026-12-13T10:05:00Z',
-        history: [
-          {
-            type: 'forward',
-            fromUnit: 'ORM',
-            fromPerson: 'Villanueva',
-            toUnit: 'Technical Unit',
-            toPerson: 'Mendoza',
-            date: '2026-12-13',
-            time: '10:05',
-            sender: 'Villanueva',
-            actionNo: 3,
-            remarks: 'Please consolidate provincial nursery figures from Lanao del Norte and Camiguin.',
-          },
-        ],
+      URGENT: {
+        id: 'URGENT',
+        label: 'Urgent / Immediate (4-Hr)',
+        short: 'Urgent',
+        limitHours: 4,
+        warnHours: 2,
+        overdueText: 'OVERDUE • Urgent Delay!',
+        badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
       },
-      {
-        id: 'doc-4',
-        refNo: 'PCA-R10-2026-004',
-        subject: 'Application for Renewal of Copra & Coconut Oil Exporter Regulatory Permit — Cagayan de Oro Port',
-        status: 'COMPLETED',
-        currentUnit: 'CPRO',
-        createdAt: '2026-12-05T13:20:00Z',
-        history: [
-          {
-            type: 'forward',
-            fromUnit: 'CPRO',
-            fromPerson: 'Navarro',
-            toUnit: 'FU',
-            toPerson: 'Castro',
-            date: '2026-12-05',
-            time: '13:20',
-            sender: 'Navarro',
-            actionNo: 2,
-            remarks: 'For verification of official receipt and regulatory fee assessment.',
-          },
-          {
-            type: 'forward',
-            fromUnit: 'FU',
-            fromPerson: 'Castro',
-            toUnit: 'ORM',
-            toPerson: 'Villanueva',
-            date: '2026-12-06',
-            time: '10:45',
-            sender: 'Castro',
-            actionNo: 1,
-            remarks: 'Payment verified. Forwarded to ORM for permit issuance signature.',
-          },
-          {
-            type: 'forward',
-            fromUnit: 'ORM',
-            fromPerson: 'Villanueva',
-            toUnit: 'CPRO',
-            toPerson: 'Navarro',
-            date: '2026-12-08',
-            time: '16:00',
-            sender: 'Villanueva',
-            actionNo: 16,
-            remarks: 'Signed permit returned to CPRO for release to applicant and filing.',
-          },
-        ],
-      },
-    ];
+    };
 
     // =========================================================================
     // 2. APPLICATION STATE
@@ -1355,19 +1534,169 @@
     let selectedDocId = null;
     let routeFormMode = 'forward'; // 'forward' | 'return'
     let selectedAuditIndex = null;
-    let isPublicTrackMode = false; // True when opened via QR scan (strictly view-only, no dashboard)
+    let isPublicTrackMode = false;
     let isSupabaseConnected = false;
+    let autoSyncIntervalId = null;
+    let realtimeChannel = null;
+    let isSilentSyncing = false;
+
+    // Unit Alert & Sound State
+    let myUnitStation = safeStorageGet(MY_UNIT_KEY) || 'ALL';
+    let soundEnabled = safeStorageGet(SOUND_ENABLED_KEY) !== 'false';
+    const alertedEventKeys = new Set();
+
+    // Print Layout State ('single' | 'batch')
+    let printLayoutMode = 'single';
 
     // =========================================================================
-    // 3. SUPABASE DATABASE ADAPTER & HELPER FUNCTIONS
+    // 3. ARTA TURNAROUND HELPERS & WEB AUDIO CHIME
+    // =========================================================================
+    function getDocPriority(doc) {
+      if (!doc) return PRIORITY_CONFIG.REGULAR;
+      const raw =
+        doc.priority ||
+        (Array.isArray(doc.history) && doc.history[0] && doc.history[0].priority) ||
+        'REGULAR';
+      return PRIORITY_CONFIG[raw] || PRIORITY_CONFIG.REGULAR;
+    }
+
+    function getArtaStatus(doc) {
+      const prio = getDocPriority(doc);
+      if (!doc || doc.status === 'COMPLETED') {
+        return { isOverdue: false, isWarning: false, priority: prio, badgeText: '' };
+      }
+      const dur = getDocumentDurationInfo(doc);
+      const elapsedHours = dur.ms / (1000 * 60 * 60);
+      if (elapsedHours >= prio.limitHours) {
+        return {
+          isOverdue: true,
+          isWarning: false,
+          priority: prio,
+          badgeText: prio.overdueText,
+        };
+      }
+      if (elapsedHours >= prio.warnHours) {
+        return {
+          isOverdue: false,
+          isWarning: true,
+          priority: prio,
+          badgeText: 'Due Soon (ARTA)',
+        };
+      }
+      return { isOverdue: false, isWarning: false, priority: prio, badgeText: '' };
+    }
+
+    // Built-in Web Audio API two-tone office chime (no external MP3 needed)
+    function playNotificationChime() {
+      if (!soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const notes = [659.25, 880.0]; // E5 -> A5 pleasant chime
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.16 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 0.45);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.16);
+          osc.stop(now + idx * 0.16 + 0.48);
+        });
+      } catch (err) {
+        console.warn('Audio chime blocked until user interacts with page:', err);
+      }
+    }
+
+    function showIncomingDocumentPopup(doc) {
+      const container = document.getElementById('incoming-alert-container');
+      if (!container || isPublicTrackMode) return;
+
+      const history = Array.isArray(doc.history) ? doc.history : [];
+      const lastEntry = history[history.length - 1] || {};
+      const destUnitInfo = getUnitInfo(doc.currentUnit);
+      const isReturned = doc.status === 'RETURNED';
+
+      playNotificationChime();
+
+      const card = document.createElement('div');
+      card.className = `pointer-events-auto rounded-2xl border-2 ${
+        isReturned ? 'border-rose-400 bg-rose-50' : 'border-emerald-500 bg-white'
+      } shadow-2xl p-4 space-y-2.5 transition-all duration-300 translate-x-4 opacity-0`;
+
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-xl ${
+              isReturned ? 'bg-rose-600 text-white' : 'bg-[#14532d] text-amber-300'
+            } flex items-center justify-center shrink-0">
+              <i data-lucide="${isReturned ? 'undo-2' : 'bell-ring'}" class="w-4 h-4"></i>
+            </span>
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider ${
+                isReturned ? 'text-rose-700' : 'text-emerald-700'
+              }">
+                ${isReturned ? 'Returned Document Alert' : 'Incoming Document'} &bull; ${escapeHtml(destUnitInfo.short)}
+              </span>
+              <p class="font-mono text-xs font-extrabold text-slate-900">${escapeHtml(doc.refNo)}</p>
+            </div>
+          </div>
+          <button type="button" class="btn-dismiss-incoming p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <p class="text-xs font-bold text-slate-800 line-clamp-2">${escapeHtml(doc.subject)}</p>
+        <p class="text-[11px] text-slate-600">
+          From: <strong>${escapeHtml(lastEntry.fromUnit || 'Origin')}</strong> (${escapeHtml(lastEntry.sender || 'Staff')})
+        </p>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" class="btn-open-incoming inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#14532d] hover:bg-[#15803d] text-white transition cursor-pointer">
+            <span>Open Roadmap</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `;
+
+      container.appendChild(card);
+      safeRenderIcons({ nodes: [card] });
+
+      requestAnimationFrame(() => {
+        card.classList.remove('translate-x-4', 'opacity-0');
+      });
+
+      const dismiss = () => {
+        card.classList.add('translate-x-4', 'opacity-0');
+        setTimeout(() => card.remove(), 300);
+      };
+
+      card.querySelector('.btn-dismiss-incoming')?.addEventListener('click', dismiss);
+      card.querySelector('.btn-open-incoming')?.addEventListener('click', () => {
+        dismiss();
+        openTrackerModal(doc.id);
+      });
+
+      setTimeout(dismiss, 12000);
+    }
+
+    // =========================================================================
+    // 4. SUPABASE DATABASE ADAPTER & HELPER FUNCTIONS
     // =========================================================================
     function docToDbRow(doc) {
+      // Keep top-level payload strictly aligned with public.routing_documents columns
       return {
         id: doc.id,
         ref_no: doc.refNo,
         subject: doc.subject,
         status: doc.status || 'IN_PROGRESS',
-        current_unit: doc.currentUnit,
+        current_unit: normalizeUnitId(doc.currentUnit),
         created_at: doc.createdAt || new Date().toISOString(),
         updated_at: new Date().toISOString(),
         history: Array.isArray(doc.history) ? doc.history : [],
@@ -1375,15 +1704,23 @@
     }
 
     function dbRowToDoc(row) {
+      const hist = Array.isArray(row.history)
+        ? row.history.map((h) => ({
+            ...h,
+            fromUnit: normalizeUnitId(h.fromUnit),
+            toUnit: normalizeUnitId(h.toUnit),
+          }))
+        : [];
       return {
         id: row.id,
         refNo: row.ref_no,
         subject: row.subject,
         status: row.status || 'IN_PROGRESS',
-        currentUnit: row.current_unit,
+        currentUnit: normalizeUnitId(row.current_unit),
+        priority: (hist[0] && hist[0].priority) || 'REGULAR',
         createdAt: row.created_at || new Date().toISOString(),
         updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
-        history: Array.isArray(row.history) ? row.history : [],
+        history: hist,
       };
     }
 
@@ -1394,19 +1731,164 @@
 
       if (state === 'online') {
         isSupabaseConnected = true;
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-        label.textContent = 'Supabase Live';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        label.textContent = 'Live';
       } else if (state === 'syncing') {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-        label.textContent = 'Syncing DB...';
+        label.textContent = 'Syncing...';
       } else {
         isSupabaseConnected = false;
         dot.className = 'w-2 h-2 rounded-full bg-rose-400';
-        label.textContent = detail || 'Offline (Local)';
+        label.textContent = detail || 'Offline';
       }
     }
 
-    async function syncFromSupabase(seedIfEmpty = true) {
+    function getDocsSignature(list) {
+      return list
+        .map((d) => `${d.id}|${d.status}|${d.currentUnit}|${(d.history || []).length}|${d.updatedAt || ''}`)
+        .join(';;');
+    }
+
+    // Silently sync latest records from Supabase & trigger incoming unit alerts
+    async function silentAutoSync() {
+      if (!supabaseClient || isSilentSyncing || document.hidden) return;
+      isSilentSyncing = true;
+      try {
+        if (isPublicTrackMode) {
+          const params = new URLSearchParams(window.location.search);
+          let trackRef = params.get('track');
+          if (!trackRef && window.location.hash && window.location.hash.startsWith('#track=')) {
+            trackRef = decodeURIComponent(window.location.hash.replace('#track=', ''));
+          }
+          if (!trackRef) return;
+
+          const liveDoc = await fetchSingleDocByRefFromSupabase(trackRef);
+          if (!liveDoc) return;
+
+          const existingIdx = documents.findIndex(
+            (d) => d.id === liveDoc.id || d.refNo.toLowerCase() === liveDoc.refNo.toLowerCase()
+          );
+          const prevSig = existingIdx >= 0 ? getDocsSignature([documents[existingIdx]]) : '';
+          const nextSig = getDocsSignature([liveDoc]);
+
+          if (prevSig !== nextSig) {
+            if (existingIdx >= 0) {
+              documents[existingIdx] = liveDoc;
+            } else {
+              documents.unshift(liveDoc);
+            }
+            document.getElementById('public-not-found-view')?.classList.add('hidden');
+            openTrackerModal(liveDoc.id);
+            showToast('Document roadmap updated live!');
+          }
+          return;
+        }
+
+        const { data, error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .select('*')
+          .order('updated_at', { ascending: false });
+
+        if (error) {
+          setDbStatusUI('offline', 'DB Error');
+          return;
+        }
+
+        setDbStatusUI('online');
+        if (!Array.isArray(data)) return;
+
+        const incomingDocs = data.map(dbRowToDoc);
+        if (getDocsSignature(documents) === getDocsSignature(incomingDocs)) return;
+
+        const prevMap = new Map(documents.map((d) => [d.id, d]));
+        const prevSelectedDoc = selectedDocId ? prevMap.get(selectedDocId) : null;
+
+        // Detect newly arrived / newly updated documents for the selected Unit Station
+        incomingDocs.forEach((doc) => {
+          if (doc.status === 'COMPLETED') return;
+          const oldDoc = prevMap.get(doc.id);
+          const isNewOrMoved =
+            !oldDoc ||
+            oldDoc.currentUnit !== doc.currentUnit ||
+            (oldDoc.history || []).length < (doc.history || []).length;
+
+          if (isNewOrMoved) {
+            const eventKey = `${doc.id}:${doc.currentUnit}:${(doc.history || []).length}`;
+            if (!alertedEventKeys.has(eventKey)) {
+              alertedEventKeys.add(eventKey);
+              if (myUnitStation === 'ALL' || normalizeUnitId(doc.currentUnit) === myUnitStation) {
+                showIncomingDocumentPopup(doc);
+              }
+            }
+          }
+        });
+
+        documents = incomingDocs;
+        saveDocumentsLocal();
+        renderDashboard();
+
+        if (selectedDocId) {
+          const updatedSelected = documents.find((d) => d.id === selectedDocId);
+          if (!updatedSelected) {
+            closeTrackerModal();
+          } else if (
+            !prevSelectedDoc ||
+            getDocsSignature([prevSelectedDoc]) !== getDocsSignature([updatedSelected])
+          ) {
+            const activeTag = document.activeElement ? document.activeElement.tagName : '';
+            const isTypingInForm = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+            if (isTypingInForm) {
+              renderMetroRoadmapAndAudit(updatedSelected);
+            } else {
+              openTrackerModal(updatedSelected.id);
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Silent auto-sync skipped:', err);
+      } finally {
+        isSilentSyncing = false;
+      }
+    }
+
+    function startAutoSync() {
+      if (!supabaseClient) return;
+
+      try {
+        if (realtimeChannel) {
+          supabaseClient.removeChannel(realtimeChannel);
+        }
+        realtimeChannel = supabaseClient
+          .channel('pca-r10-routing-live')
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: SUPABASE_TABLE },
+            () => {
+              silentAutoSync();
+            }
+          )
+          .subscribe((status) => {
+            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              console.warn('Realtime channel fallback active:', status);
+            }
+          });
+      } catch (err) {
+        console.warn('Realtime channel fallback to polling:', err);
+      }
+
+      if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
+      autoSyncIntervalId = setInterval(() => {
+        silentAutoSync();
+      }, 10000);
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          silentAutoSync();
+        }
+      });
+    }
+
+    async function syncFromSupabase() {
       if (!supabaseClient) {
         setDbStatusUI('offline');
         return false;
@@ -1419,7 +1901,7 @@
           .order('updated_at', { ascending: false });
 
         if (error) {
-          console.error('Supabase fetch error:', error);
+          console.warn('Supabase fetch error:', error);
           setDbStatusUI('offline', 'DB Error');
           if (!isPublicTrackMode) {
             showToast(`Supabase error: ${error.message}`, 'warning');
@@ -1427,34 +1909,18 @@
           return false;
         }
 
-        if (Array.isArray(data) && data.length > 0) {
-          documents = data.map(dbRowToDoc);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
-          setDbStatusUI('online');
-          if (!isPublicTrackMode) renderDashboard();
-          return true;
-        }
+        documents = Array.isArray(data) ? data.map(dbRowToDoc) : [];
+        // Mark initial loaded items as seen so we don't spam popups on page load
+        documents.forEach((doc) => {
+          alertedEventKeys.add(`${doc.id}:${doc.currentUnit}:${(doc.history || []).length}`);
+        });
 
-        // Table exists but is empty -> seed the 4 sample documents once so dashboard & QR work right away
-        if (seedIfEmpty && !isPublicTrackMode) {
-          const seedDocs = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_DOCS));
-          const { error: seedError } = await supabaseClient
-            .from(SUPABASE_TABLE)
-            .upsert(seedDocs.map(docToDbRow), { onConflict: 'id' });
-
-          if (!seedError) {
-            documents = seedDocs;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
-            setDbStatusUI('online');
-            renderDashboard();
-            return true;
-          }
-        }
-
+        saveDocumentsLocal();
         setDbStatusUI('online');
+        if (!isPublicTrackMode) renderDashboard();
         return true;
       } catch (err) {
-        console.error('Supabase network failure:', err);
+        console.warn('Supabase network failure:', err);
         setDbStatusUI('offline');
         return false;
       }
@@ -1462,19 +1928,42 @@
 
     async function saveDocToSupabase(doc) {
       if (!supabaseClient) return false;
+      // Record our own change so we don't trigger an incoming popup for our own action
+      alertedEventKeys.add(`${doc.id}:${doc.currentUnit}:${(doc.history || []).length}`);
       try {
         const { error } = await supabaseClient
           .from(SUPABASE_TABLE)
           .upsert(docToDbRow(doc), { onConflict: 'id' });
         if (error) {
-          console.error('Supabase upsert error:', error);
+          console.warn('Supabase upsert error:', error);
           showToast(`Saved locally only (DB error: ${error.message})`, 'warning');
           return false;
         }
         setDbStatusUI('online');
         return true;
       } catch (err) {
-        console.error('Supabase upsert exception:', err);
+        console.warn('Supabase upsert exception:', err);
+        setDbStatusUI('offline');
+        return false;
+      }
+    }
+
+    async function deleteDocFromSupabase(docId) {
+      if (!supabaseClient || !docId) return false;
+      try {
+        const { error } = await supabaseClient
+          .from(SUPABASE_TABLE)
+          .delete()
+          .eq('id', docId);
+        if (error) {
+          console.warn('Supabase delete error:', error);
+          showToast(`Removed locally; DB delete error: ${error.message}`, 'warning');
+          return false;
+        }
+        setDbStatusUI('online');
+        return true;
+      } catch (err) {
+        console.warn('Supabase delete exception:', err);
         setDbStatusUI('offline');
         return false;
       }
@@ -1490,64 +1979,35 @@
           .maybeSingle();
 
         if (error) {
-          console.error('Supabase single-doc fetch error:', error);
+          console.warn('Supabase single-doc fetch error:', error);
           return null;
         }
         return data ? dbRowToDoc(data) : null;
       } catch (err) {
-        console.error('Supabase single-doc network error:', err);
+        console.warn('Supabase single-doc network error:', err);
         return null;
       }
     }
 
-    async function resetSampleDataInSupabase() {
-      const freshDocs = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_DOCS));
-      documents = freshDocs;
-      saveDocumentsLocal();
-
-      if (!supabaseClient) return false;
-      try {
-        // Delete existing rows then insert fresh sample docs
-        await supabaseClient.from(SUPABASE_TABLE).delete().neq('id', '');
-        const { error } = await supabaseClient
-          .from(SUPABASE_TABLE)
-          .upsert(freshDocs.map(docToDbRow), { onConflict: 'id' });
-        if (error) {
-          console.error('Supabase reset error:', error);
-          showToast(`Local reset done; DB error: ${error.message}`, 'warning');
-          return false;
-        }
-        setDbStatusUI('online');
-        return true;
-      } catch (err) {
-        console.error('Supabase reset exception:', err);
-        return false;
-      }
-    }
-
     function getQrBaseUrl() {
-      const saved = (localStorage.getItem(QR_BASE_URL_KEY) || '').trim();
-      if (saved && saved.includes('joashraut.github.io')) {
-        const fixed = saved.replace('joashraut.github.io', 'joashrautraut.github.io');
-        localStorage.setItem(QR_BASE_URL_KEY, fixed);
-        return fixed.endsWith('/') ? fixed : fixed + '/';
-      }
-      if (saved) return saved.endsWith('/') ? saved : saved + '/';
       const current = window.location.href.split('?')[0].split('#')[0];
       if (
         current.startsWith('http://localhost') ||
         current.startsWith('http://127.') ||
         current.startsWith('file://') ||
-        current.startsWith('about:')
+        current.startsWith('about:') ||
+        current.startsWith('blob:') ||
+        current.includes('usercontent.goog')
       ) {
         return DEFAULT_PUBLIC_SITE_URL;
       }
-      return current;
+      const clean = current.replace(/index\.html$/i, '');
+      return clean.endsWith('/') ? clean : clean + '/';
     }
 
     function loadDocumentsLocal() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = safeStorageGet(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
@@ -1556,23 +2016,32 @@
           }
         }
       } catch (e) {
-        console.error('Failed to read from localStorage:', e);
+        console.warn('Failed to parse local documents:', e);
       }
-      documents = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_DOCS));
-      saveDocumentsLocal();
+      documents = [];
     }
 
     function saveDocumentsLocal() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+        safeStorageSet(STORAGE_KEY, JSON.stringify(documents));
       } catch (e) {
-        console.error('Failed to save to localStorage:', e);
+        console.warn('Failed to save locally:', e);
       }
+    }
+
+    // Normalize legacy 'Technical Unit' records so they seamlessly map to 'TU'
+    function normalizeUnitId(unitId) {
+      if (!unitId) return unitId;
+      const trimmed = String(unitId).trim();
+      if (trimmed === 'Technical Unit' || trimmed === 'TU (Technical Unit)') return 'TU';
+      if (trimmed === 'CPRO (Regulatory)') return 'CPRO';
+      return trimmed;
     }
 
     function getUnitInfo(unitId) {
       return (
-        UNITS.find((u) => u.id === unitId) || {
+        UNITS.find((u) => u.id === unitId) ||
+        ORIGIN_PROVINCES.find((p) => p.id === unitId) || {
           id: unitId,
           name: unitId,
           short: unitId,
@@ -1668,7 +2137,6 @@
       return { ms: elapsedMs, text: formatDurationMs(elapsedMs), label: 'At current unit' };
     }
 
-    // Build a short, easy-to-scan QR URL that redirects straight to the view-only Roadmap
     function buildRoadmapTrackUrl(doc) {
       const baseUrl = getQrBaseUrl();
       const refNo = typeof doc === 'string' ? doc : doc.refNo;
@@ -1704,7 +2172,6 @@
       isPublicTrackMode = true;
       document.body.classList.add('qr-readonly-mode');
 
-      // Completely remove dashboard and all editing/admin modals from DOM so QR scanners can never access or edit
       document.querySelector('header')?.remove();
       document.querySelector('main')?.remove();
       document.querySelector('footer')?.remove();
@@ -1712,14 +2179,14 @@
         'route-form-container',
         'btn-close-tracker',
         'btn-open-print',
+        'btn-delete-doc',
         'btn-reopen-doc',
         'new-doc-modal',
         'print-modal',
-        'confirm-modal',
-        'cloud-modal',
+        'delete-confirm-modal',
+        'incoming-alert-container',
       ].forEach((id) => document.getElementById(id)?.remove());
 
-      // Convert tracker drawer into a full-screen centered view-only roadmap page
       const trackerModal = document.getElementById('tracker-modal');
       const trackerBackdrop = document.getElementById('tracker-backdrop');
       const trackerPanel = document.getElementById('tracker-panel');
@@ -1731,7 +2198,6 @@
         trackerPanel.className = 'relative max-w-4xl w-full bg-white shadow-xl sm:rounded-2xl flex flex-col overflow-hidden min-h-screen sm:min-h-0';
       }
 
-      // Show view-only indicators and refresh button
       document.getElementById('public-readonly-badge')?.classList.remove('hidden');
       document.getElementById('btn-refresh-track')?.classList.remove('hidden');
       document.getElementById('public-readonly-footer')?.classList.remove('hidden');
@@ -1745,7 +2211,7 @@
         msgEl.textContent = `Document "${refLabel}" was not found in the Supabase database. Please check the reference number or tap Refresh.`;
       }
       if (notFoundEl) notFoundEl.classList.remove('hidden');
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
     async function handleDeepLinkTrack() {
@@ -1757,14 +2223,14 @@
 
       if (!trackRef) return;
 
-      // Lock interface into Read-Only Public Tracker Mode (no dashboard, no editing)
       activatePublicTrackMode();
       document.getElementById('public-not-found-view')?.classList.add('hidden');
 
-      // 1. Fetch live directly from Supabase first so phone always sees the latest update
       const liveDoc = await fetchSingleDocByRefFromSupabase(trackRef);
       if (liveDoc) {
-        const existingIdx = documents.findIndex((d) => d.id === liveDoc.id || d.refNo.toLowerCase() === liveDoc.refNo.toLowerCase());
+        const existingIdx = documents.findIndex(
+          (d) => d.id === liveDoc.id || d.refNo.toLowerCase() === liveDoc.refNo.toLowerCase()
+        );
         if (existingIdx >= 0) {
           documents[existingIdx] = liveDoc;
         } else {
@@ -1774,7 +2240,6 @@
         return;
       }
 
-      // 2. Fallback to already-loaded documents if offline
       const foundDoc = documents.find(
         (d) => d.refNo.toLowerCase() === trackRef.trim().toLowerCase() || d.id === trackRef.trim()
       );
@@ -1804,7 +2269,7 @@
       const year = new Date().getFullYear();
       let maxNum = 0;
       documents.forEach((doc) => {
-        const match = doc.refNo.match(/(\d+)$/);
+        const match = doc.refNo && doc.refNo.match(/(\d+)$/);
         if (match) {
           const num = parseInt(match[1], 10);
           if (num > maxNum) maxNum = num;
@@ -1815,12 +2280,13 @@
 
     function showToast(message, type = 'success') {
       const container = document.getElementById('toast-container');
+      if (!container) return;
       const toast = document.createElement('div');
       const bgClass = type === 'success' ? 'bg-[#14532d] text-white' : 'bg-amber-600 text-white';
       toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all duration-300 translate-y-2 opacity-0`;
       toast.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle' : 'info'}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
       container.appendChild(toast);
-      lucide.createIcons({ nodes: [toast] });
+      safeRenderIcons({ nodes: [toast] });
 
       requestAnimationFrame(() => {
         toast.classList.remove('translate-y-2', 'opacity-0');
@@ -1833,15 +2299,126 @@
     }
 
     // =========================================================================
-    // 4. POPULATE STATIC DROPDOWNS & LEGEND
+    // 5. EXPORT TO EXCEL / CSV (MONTHLY LOGBOOK & COA/ISO AUDIT)
+    // =========================================================================
+    function exportRegistryToCsv() {
+      const listToExport = getFilteredDocuments();
+      if (listToExport.length === 0) {
+        showToast('No documents to export for the current filter.', 'warning');
+        return;
+      }
+
+      const csvEscape = (val) => {
+        const str = val === null || val === undefined ? '' : String(val);
+        return `"${str.replace(/"/g, '""')}"`;
+      };
+
+      const headers = [
+        'Reference Control No.',
+        'Subject',
+        'ARTA Priority Category',
+        'Current Unit Location',
+        'Status',
+        'ARTA Compliance',
+        'Originating Unit',
+        'Originating Sender',
+        'Date Created',
+        'Last Updated Date',
+        'Last Updated Time',
+        'Duration at Current Unit / Total Turnaround',
+        'Total Movements',
+        'Last Action Requested',
+        'Latest Return Reason',
+        'Latest Remarks',
+        'Complete Routing Trail',
+      ];
+
+      const rows = listToExport.map((doc) => {
+        const history = Array.isArray(doc.history) ? doc.history : [];
+        const firstEntry = history[0] || {};
+        const lastEntry = history[history.length - 1] || {};
+        const dur = getDocumentDurationInfo(doc);
+        const arta = getArtaStatus(doc);
+
+        const complianceText =
+          doc.status === 'COMPLETED'
+            ? 'Completed'
+            : arta.isOverdue
+            ? arta.badgeText
+            : arta.isWarning
+            ? 'Due Soon (ARTA)'
+            : 'Within ARTA Standard';
+
+        const trailSummary = history
+          .map(
+            (h, i) =>
+              `${i + 1}. ${h.fromUnit} -> ${h.toUnit} (${h.date} ${formatDisplayTime(h.time)}, Sender: ${h.sender || '-'}, Action #${h.actionNo}${h.type === 'return' ? ' [RETURNED]' : ''})`
+          )
+          .join(' | ');
+
+        return [
+          doc.refNo,
+          doc.subject,
+          arta.priority.label,
+          doc.currentUnit,
+          doc.status,
+          complianceText,
+          firstEntry.fromUnit || '',
+          firstEntry.sender || '',
+          firstEntry.date || '',
+          lastEntry.date || '',
+          formatDisplayTime(lastEntry.time || ''),
+          dur.text,
+          history.length,
+          lastEntry.actionNo ? getActionLabel(lastEntry.actionNo) : '',
+          lastEntry.returnReason || '',
+          lastEntry.remarks || '',
+          trailSummary,
+        ]
+          .map(csvEscape)
+          .join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.map(csvEscape).join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `PCA_RegionX_Routing_Logbook_${getCurrentDateInput()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast(`Exported ${listToExport.length} routing slip(s) to Excel CSV!`);
+    }
+
+    // =========================================================================
+    // 6. POPULATE STATIC DROPDOWNS & LEGEND
     // =========================================================================
     function populateSelectOptions() {
-      const unitSelectIds = ['route-to-unit', 'new-from-unit', 'new-to-unit'];
-      unitSelectIds.forEach((id) => {
+      // Destination / Routing unit dropdowns (6 regional units)
+      const destSelectIds = ['route-to-unit', 'new-to-unit'];
+      destSelectIds.forEach((id) => {
         const el = document.getElementById(id);
         if (!el) return;
         el.innerHTML = UNITS.map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`).join('');
       });
+
+      // Originating FROM dropdown (6 regional units + Provincial / Satellite Offices)
+      const fromEl = document.getElementById('new-from-unit');
+      if (fromEl) {
+        const regionalOptions = UNITS.map(
+          (u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`
+        ).join('');
+        const provinceOptions = ORIGIN_PROVINCES.map(
+          (p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`
+        ).join('');
+        fromEl.innerHTML = `
+          <optgroup label="PCA Region X Units">${regionalOptions}</optgroup>
+          <optgroup label="Provincial / Satellite Offices">${provinceOptions}</optgroup>
+        `;
+      }
 
       const actionSelectIds = ['route-action-no', 'new-action-no'];
       actionSelectIds.forEach((id) => {
@@ -1850,32 +2427,62 @@
         el.innerHTML = ACTIONS.map((a) => `<option value="${a.no}">${a.no} - ${escapeHtml(a.label)}</option>`).join('');
       });
 
-      // Print Legend
-      const legendEl = document.getElementById('print-actions-legend');
-      if (legendEl) {
-        legendEl.innerHTML = ACTIONS.map(
-          (a) => `<div class="flex gap-1"><span class="font-bold w-4 shrink-0">${a.no}</span><span>${escapeHtml(a.label)}</span></div>`
-        ).join('');
-      }
+      const legendHtml = ACTIONS.map(
+        (a) => `<div class="flex gap-1"><span class="font-bold w-4 shrink-0">${a.no}</span><span>${escapeHtml(a.label)}</span></div>`
+      ).join('');
+
+      const legendEl1 = document.getElementById('print-actions-legend');
+      const legendEl2 = document.getElementById('print-actions-legend-2');
+      if (legendEl1) legendEl1.innerHTML = legendHtml;
+      if (legendEl2) legendEl2.innerHTML = legendHtml;
     }
 
     // =========================================================================
-    // 5. RENDER DASHBOARD (KPIs, UNIT PILLS, DOCUMENT LIST)
+    // 7. RENDER DASHBOARD (KPIs, ARTA BANNER, UNIT PILLS, DOCUMENT LIST)
     // =========================================================================
     function renderKPIs() {
       const total = documents.length;
       const active = documents.filter((d) => d.status === 'IN_PROGRESS').length;
       const returned = documents.filter((d) => d.status === 'RETURNED').length;
       const completed = documents.filter((d) => d.status === 'COMPLETED').length;
+      const overdueDocs = documents.filter((d) => getArtaStatus(d).isOverdue);
 
-      document.getElementById('kpi-total').textContent = total;
-      document.getElementById('kpi-active').textContent = active;
-      document.getElementById('kpi-returned').textContent = returned;
-      document.getElementById('kpi-completed').textContent = completed;
+      const elTotal = document.getElementById('kpi-total');
+      const elActive = document.getElementById('kpi-active');
+      const elOverdue = document.getElementById('kpi-overdue');
+      const elReturned = document.getElementById('kpi-returned');
+      const elCompleted = document.getElementById('kpi-completed');
+
+      if (elTotal) elTotal.textContent = total;
+      if (elActive) elActive.textContent = active;
+      if (elOverdue) elOverdue.textContent = overdueDocs.length;
+      if (elReturned) elReturned.textContent = returned;
+      if (elCompleted) elCompleted.textContent = completed;
+
+      // Update ARTA Overdue Alert Banner
+      const bannerEl = document.getElementById('arta-overdue-banner');
+      const titleEl = document.getElementById('arta-overdue-title');
+      const descEl = document.getElementById('arta-overdue-desc');
+      if (bannerEl && titleEl && descEl) {
+        if (overdueDocs.length > 0) {
+          bannerEl.classList.remove('hidden');
+          titleEl.textContent = `${overdueDocs.length} ${
+            overdueDocs.length === 1 ? 'Document Overdue' : 'Documents Overdue'
+          } — Lagpas sa ARTA Turnaround Time!`;
+          const sampleRefs = overdueDocs
+            .slice(0, 3)
+            .map((d) => `${d.refNo} (${d.currentUnit})`)
+            .join(', ');
+          descEl.textContent = `Apektado: ${sampleRefs}${overdueDocs.length > 3 ? '...' : ''}. I-follow up agad ang unit na may hawak.`;
+        } else {
+          bannerEl.classList.add('hidden');
+        }
+      }
     }
 
     function renderUnitFilterPills() {
       const container = document.getElementById('unit-filter-pills');
+      if (!container) return;
       const totalActive = documents.filter((d) => d.status !== 'COMPLETED').length;
 
       let html = `
@@ -1896,7 +2503,7 @@
       `;
 
       UNITS.forEach((unit) => {
-        const count = documents.filter((d) => d.status !== 'COMPLETED' && d.currentUnit === unit.id).length;
+        const count = documents.filter((d) => d.status !== 'COMPLETED' && normalizeUnitId(d.currentUnit) === unit.id).length;
         const isSelected = activeUnitFilter === unit.id;
         html += `
           <button
@@ -1933,15 +2540,16 @@
     function getFilteredDocuments() {
       const q = searchQuery.trim().toLowerCase();
       return documents.filter((doc) => {
-        if (activeUnitFilter !== 'ALL' && doc.currentUnit !== activeUnitFilter) return false;
+        if (activeUnitFilter !== 'ALL' && normalizeUnitId(doc.currentUnit) !== activeUnitFilter) return false;
         if (activeStatusFilter === 'IN_PROGRESS' && doc.status !== 'IN_PROGRESS') return false;
+        if (activeStatusFilter === 'OVERDUE' && !getArtaStatus(doc).isOverdue) return false;
         if (activeStatusFilter === 'RETURNED' && doc.status !== 'RETURNED') return false;
         if (activeStatusFilter === 'COMPLETED' && doc.status !== 'COMPLETED') return false;
 
         if (q) {
-          const inRef = doc.refNo.toLowerCase().includes(q);
-          const inSubj = doc.subject.toLowerCase().includes(q);
-          const inSenders = doc.history.some(
+          const inRef = (doc.refNo || '').toLowerCase().includes(q);
+          const inSubj = (doc.subject || '').toLowerCase().includes(q);
+          const inSenders = (doc.history || []).some(
             (h) =>
               (h.sender && h.sender.toLowerCase().includes(q)) ||
               (h.fromPerson && h.fromPerson.toLowerCase().includes(q)) ||
@@ -1959,6 +2567,7 @@
       const mobileList = document.getElementById('doc-mobile-list');
       const emptyState = document.getElementById('empty-state');
       const countBadge = document.getElementById('results-count');
+      if (!tbody || !mobileList || !emptyState || !countBadge) return;
 
       countBadge.textContent = `${filtered.length} ${filtered.length === 1 ? 'document' : 'documents'}`;
 
@@ -1966,6 +2575,7 @@
         tbody.innerHTML = '';
         mobileList.innerHTML = '';
         emptyState.classList.remove('hidden');
+        safeRenderIcons();
         return;
       }
 
@@ -1974,12 +2584,14 @@
       // Desktop Table Rows
       tbody.innerHTML = filtered
         .map((doc) => {
-          const lastEntry = doc.history[doc.history.length - 1] || { actionNo: 2, date: '', time: '' };
+          const history = Array.isArray(doc.history) ? doc.history : [];
+          const lastEntry = history[history.length - 1] || { actionNo: 2, date: '', time: '' };
           const unitInfo = getUnitInfo(doc.currentUnit);
           const isCompleted = doc.status === 'COMPLETED';
           const isReturned = doc.status === 'RETURNED';
           const dur = getDocumentDurationInfo(doc);
           const durClass = getDurationBadgeStyle(dur.ms, isCompleted);
+          const arta = getArtaStatus(doc);
 
           const statusBadgeHtml = isCompleted
             ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-[#14532d]"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>Completed / Filed</span>'
@@ -1987,8 +2599,16 @@
             ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 border border-rose-200"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i>Returned (For Correction)</span>'
             : '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800"><i data-lucide="clock" class="w-3.5 h-3.5"></i>In Progress</span>';
 
+          const artaPillHtml = arta.isOverdue
+            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-600 text-white animate-pulse"><i data-lucide="alarm-clock-off" class="w-3 h-3"></i>${escapeHtml(arta.badgeText)}</span>`
+            : arta.isWarning
+            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300"><i data-lucide="alert-circle" class="w-3 h-3"></i>${escapeHtml(arta.badgeText)}</span>`
+            : `<span class="text-[10px] text-slate-400 font-medium">${escapeHtml(dur.label)}</span>`;
+
           return `
-            <tr data-doc-id="${escapeHtml(doc.id)}" class="doc-row hover:bg-emerald-50/40 transition cursor-pointer group ${isReturned ? 'bg-rose-50/30' : ''}">
+            <tr data-doc-id="${escapeHtml(doc.id)}" class="doc-row hover:bg-emerald-50/40 transition cursor-pointer group ${
+              arta.isOverdue ? 'bg-rose-50/40' : isReturned ? 'bg-rose-50/25' : ''
+            }">
               <td class="py-4 px-5 whitespace-nowrap">
                 <span class="font-mono text-xs font-bold text-[#14532d] bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg">
                   ${escapeHtml(doc.refNo)}
@@ -1996,7 +2616,10 @@
               </td>
               <td class="py-4 px-4 max-w-xs">
                 <p class="font-semibold text-slate-900 line-clamp-2 group-hover:text-[#14532d] transition">${escapeHtml(doc.subject)}</p>
-                <p class="text-[11px] text-slate-500 mt-0.5">${doc.history.length} routing ${doc.history.length === 1 ? 'step' : 'steps'}</p>
+                <div class="flex items-center gap-2 mt-1 flex-wrap">
+                  <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold border ${arta.priority.badgeClass}">${escapeHtml(arta.priority.short)}</span>
+                  <span class="text-[11px] text-slate-500">${history.length} routing ${history.length === 1 ? 'step' : 'steps'}</span>
+                </div>
               </td>
               <td class="py-4 px-4 whitespace-nowrap">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${unitInfo.color}">
@@ -2005,12 +2628,12 @@
                 </span>
               </td>
               <td class="py-4 px-4 whitespace-nowrap">
-                <div class="inline-flex flex-col items-start gap-0.5">
+                <div class="inline-flex flex-col items-start gap-1">
                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold border ${durClass}">
                     <i data-lucide="hourglass" class="w-3 h-3"></i>
                     ${escapeHtml(dur.text)}
                   </span>
-                  <span class="text-[10px] text-slate-400 font-medium">${escapeHtml(dur.label)}</span>
+                  ${artaPillHtml}
                 </div>
               </td>
               <td class="py-4 px-4 whitespace-nowrap">
@@ -2040,16 +2663,20 @@
       // Mobile Card List
       mobileList.innerHTML = filtered
         .map((doc) => {
-          const lastEntry = doc.history[doc.history.length - 1] || { actionNo: 2, date: '', time: '' };
+          const history = Array.isArray(doc.history) ? doc.history : [];
+          const lastEntry = history[history.length - 1] || { actionNo: 2, date: '', time: '' };
           const unitInfo = getUnitInfo(doc.currentUnit);
           const isCompleted = doc.status === 'COMPLETED';
           const isReturned = doc.status === 'RETURNED';
           const dur = getDocumentDurationInfo(doc);
           const durClass = getDurationBadgeStyle(dur.ms, isCompleted);
+          const arta = getArtaStatus(doc);
 
           return `
-            <div data-doc-id="${escapeHtml(doc.id)}" class="doc-row p-4 hover:bg-emerald-50/40 transition cursor-pointer space-y-2.5 ${isReturned ? 'bg-rose-50/30' : ''}">
-              <div class="flex items-center justify-between gap-2">
+            <div data-doc-id="${escapeHtml(doc.id)}" class="doc-row p-4 hover:bg-emerald-50/40 transition cursor-pointer space-y-2.5 ${
+              arta.isOverdue ? 'bg-rose-50/40' : isReturned ? 'bg-rose-50/30' : ''
+            }">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
                 <span class="font-mono text-xs font-bold text-[#14532d] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
                   ${escapeHtml(doc.refNo)}
                 </span>
@@ -2072,6 +2699,11 @@
                     <i data-lucide="hourglass" class="w-3 h-3"></i>
                     ${escapeHtml(dur.text)}
                   </span>
+                  ${
+                    arta.isOverdue
+                      ? `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-extrabold bg-rose-600 text-white animate-pulse">${escapeHtml(arta.badgeText)}</span>`
+                      : ''
+                  }
                 </div>
                 <span class="text-slate-500">${escapeHtml(formatDisplayDate(lastEntry.date))} &bull; ${escapeHtml(formatDisplayTime(lastEntry.time))}</span>
               </div>
@@ -2087,7 +2719,7 @@
         });
       });
 
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
     function renderDashboard() {
@@ -2098,7 +2730,7 @@
     }
 
     // =========================================================================
-    // 6. DOCUMENT TRACKER & INTERACTIVE METRO VISUAL ROADMAP
+    // 8. DOCUMENT TRACKER & INTERACTIVE METRO VISUAL ROADMAP
     // =========================================================================
     function getStepDwellMs(doc, stepIndex) {
       const step = doc.history[stepIndex];
@@ -2117,15 +2749,16 @@
 
     function computeUnitTimeBreakdown(doc) {
       const totals = new Map();
-      doc.history.forEach((step, idx) => {
+      (doc.history || []).forEach((step, idx) => {
         const dwellMs = getStepDwellMs(doc, idx);
-        const prev = totals.get(step.toUnit) || { unitId: step.toUnit, ms: 0, visits: 0, isCurrent: false };
+        const normUnit = normalizeUnitId(step.toUnit);
+        const prev = totals.get(normUnit) || { unitId: normUnit, ms: 0, visits: 0, isCurrent: false };
         prev.ms += dwellMs;
         prev.visits += 1;
         if (idx === doc.history.length - 1 && doc.status !== 'COMPLETED') {
           prev.isCurrent = true;
         }
-        totals.set(step.toUnit, prev);
+        totals.set(normUnit, prev);
       });
       return Array.from(totals.values());
     }
@@ -2144,6 +2777,8 @@
       const toLabel = document.getElementById('route-to-unit-label');
       const modeHint = document.getElementById('route-mode-hint');
 
+      if (!tabForward || !tabReturn) return;
+
       if (mode === 'return') {
         tabForward.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:bg-slate-200/70';
         tabReturn.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer bg-rose-600 text-white shadow-xs';
@@ -2159,7 +2794,7 @@
 
         if (doc && doc.history.length > 0) {
           const lastEntry = doc.history[doc.history.length - 1];
-          document.getElementById('route-to-unit').value = lastEntry.fromUnit;
+          document.getElementById('route-to-unit').value = normalizeUnitId(lastEntry.fromUnit);
           document.getElementById('route-recipient').value = lastEntry.sender || '';
         }
         document.getElementById('route-action-no').value = '14';
@@ -2178,13 +2813,14 @@
 
         if (doc) {
           const lastEntry = doc.history[doc.history.length - 1];
-          const defaultNext = isReturnedDoc && lastEntry ? lastEntry.fromUnit : (UNITS.find((u) => u.id !== doc.currentUnit) || UNITS[0]).id;
+          const normCurrent = normalizeUnitId(doc.currentUnit);
+          const defaultNext = isReturnedDoc && lastEntry ? normalizeUnitId(lastEntry.fromUnit) : (UNITS.find((u) => u.id !== normCurrent) || UNITS[0]).id;
           document.getElementById('route-to-unit').value = defaultNext;
           document.getElementById('route-recipient').value = '';
         }
         document.getElementById('route-action-no').value = '2';
       }
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
     function renderMetroRoadmapAndAudit(doc) {
@@ -2192,17 +2828,19 @@
       const isReturned = doc.status === 'RETURNED';
       const metroEl = document.getElementById('roadmap-metro-track');
       const auditEl = document.getElementById('roadmap-audit-list');
+      if (!metroEl || !auditEl) return;
 
+      const history = Array.isArray(doc.history) ? doc.history : [];
       const stations = [];
-      if (doc.history.length > 0) {
+      if (history.length > 0) {
         stations.push({
-          unitId: doc.history[0].fromUnit,
+          unitId: history[0].fromUnit,
           label: 'Origin',
           stepIndex: 0,
           isOrigin: true,
           incomingType: 'origin',
         });
-        doc.history.forEach((h, idx) => {
+        history.forEach((h, idx) => {
           stations.push({
             unitId: h.toUnit,
             label: h.type === 'return' ? 'Returned' : h.type === 'resubmit' ? 'Resubmitted' : `Step ${idx + 1}`,
@@ -2214,8 +2852,8 @@
         });
       }
 
-      if (selectedAuditIndex === null || selectedAuditIndex >= doc.history.length) {
-        selectedAuditIndex = doc.history.length - 1;
+      if (selectedAuditIndex === null || selectedAuditIndex >= history.length) {
+        selectedAuditIndex = Math.max(0, history.length - 1);
       }
 
       let metroHtml = '<div class="inline-flex items-center min-w-full gap-0">';
@@ -2229,7 +2867,7 @@
           const isResubmitLink = st.incomingType === 'resubmit';
           let transitBadge = '';
           if (st.stepIndex > 0) {
-            const prevStep = doc.history[st.stepIndex - 1];
+            const prevStep = history[st.stepIndex - 1];
             const prevMs = parseEntryDateTime(prevStep.date, prevStep.time).getTime();
             const currMs = parseEntryDateTime(st.entry.date, st.entry.time).getTime();
             const gapMs = Math.max(0, currMs - prevMs);
@@ -2271,7 +2909,7 @@
         let stationDurationClass = 'bg-slate-100 text-slate-600 border-slate-200';
         if (!st.isOrigin && st.entry) {
           const dwellMs = getStepDwellMs(doc, st.stepIndex);
-          const nextEntry = doc.history[st.stepIndex + 1];
+          const nextEntry = history[st.stepIndex + 1];
           if (nextEntry) {
             stationDurationText = `Stayed: ${formatDurationMs(dwellMs)}`;
             stationDurationClass = getDurationBadgeStyle(dwellMs, false);
@@ -2334,8 +2972,8 @@
       // Render Per-Unit Time Duration Breakdown
       const breakdownEl = document.getElementById('roadmap-unit-durations');
       const unitTotals = computeUnitTimeBreakdown(doc);
-      const firstStep = doc.history[0];
-      const lastStep = doc.history[doc.history.length - 1];
+      const firstStep = history[0];
+      const lastStep = history[history.length - 1];
       const overallMs = firstStep
         ? Math.max(
             0,
@@ -2345,40 +2983,42 @@
           )
         : 0;
 
-      breakdownEl.innerHTML = `
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-            <i data-lucide="timer" class="w-3.5 h-3.5 text-emerald-700"></i>
-            <span>Time Duration per Unit Visited</span>
-          </span>
-          <span class="text-[11px] font-bold text-[#14532d] bg-emerald-100/80 px-2 py-0.5 rounded-md">
-            Total Elapsed: ${escapeHtml(formatDurationMs(overallMs))}
-          </span>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          ${unitTotals
-            .map((item) => {
-              const uInfo = getUnitInfo(item.unitId);
-              const badgeStyle =
-                item.ms === 0 && isCompleted
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  : getDurationBadgeStyle(item.ms, false);
-              return `
-                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs shadow-2xs">
-                  <span class="font-bold text-slate-800">${escapeHtml(uInfo.short)}</span>
-                  ${item.visits > 1 ? `<span class="text-[10px] text-slate-400">(${item.visits}x)</span>` : ''}
-                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${badgeStyle}">
-                    ${item.ms === 0 && isCompleted ? 'Filed' : escapeHtml(formatDurationMs(item.ms))}
-                  </span>
-                </div>
-              `;
-            })
-            .join('')}
-        </div>
-      `;
+      if (breakdownEl) {
+        breakdownEl.innerHTML = `
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+              <i data-lucide="timer" class="w-3.5 h-3.5 text-emerald-700"></i>
+              <span>Time Duration per Unit Visited</span>
+            </span>
+            <span class="text-[11px] font-bold text-[#14532d] bg-emerald-100/80 px-2 py-0.5 rounded-md">
+              Total Elapsed: ${escapeHtml(formatDurationMs(overallMs))}
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${unitTotals
+              .map((item) => {
+                const uInfo = getUnitInfo(item.unitId);
+                const badgeStyle =
+                  item.ms === 0 && isCompleted
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : getDurationBadgeStyle(item.ms, false);
+                return `
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs shadow-2xs">
+                    <span class="font-bold text-slate-800">${escapeHtml(uInfo.short)}</span>
+                    ${item.visits > 1 ? `<span class="text-[10px] text-slate-400">(${item.visits}x)</span>` : ''}
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${badgeStyle}">
+                      ${item.ms === 0 && isCompleted ? 'Filed' : escapeHtml(formatDurationMs(item.ms))}
+                    </span>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        `;
+      }
 
       // Render Compact Audit Trail Cards
-      auditEl.innerHTML = doc.history
+      auditEl.innerHTML = history
         .map((step, idx) => {
           const fromInfo = getUnitInfo(step.fromUnit);
           const toInfo = getUnitInfo(step.toUnit);
@@ -2387,7 +3027,7 @@
           const isResubmitStep = step.type === 'resubmit';
 
           const dwellMs = getStepDwellMs(doc, idx);
-          const nextStep = doc.history[idx + 1];
+          const nextStep = history[idx + 1];
           let dwellLabel = '';
           let dwellStyle = 'bg-white border-slate-200 text-slate-700';
           if (nextStep) {
@@ -2477,7 +3117,7 @@
         });
       });
 
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
     function openTrackerModal(docId) {
@@ -2485,15 +3125,23 @@
       const doc = documents.find((d) => d.id === docId);
       if (!doc) return;
 
+      const history = Array.isArray(doc.history) ? doc.history : [];
       const isCompleted = doc.status === 'COMPLETED';
       const isReturned = doc.status === 'RETURNED';
       const unitInfo = getUnitInfo(doc.currentUnit);
-      const lastEntry = doc.history[doc.history.length - 1] || { actionNo: 2, fromUnit: '', sender: '', remarks: '' };
-      selectedAuditIndex = doc.history.length - 1;
+      const lastEntry = history[history.length - 1] || { actionNo: 2, fromUnit: '', sender: '', remarks: '' };
+      const arta = getArtaStatus(doc);
+      selectedAuditIndex = Math.max(0, history.length - 1);
 
       // Header
       document.getElementById('tracker-ref-no').textContent = doc.refNo;
       document.getElementById('tracker-subject').textContent = doc.subject;
+
+      const prioBadge = document.getElementById('tracker-priority-badge');
+      if (prioBadge) {
+        prioBadge.textContent = arta.priority.label;
+      }
+
       const statusBadge = document.getElementById('tracker-status-badge');
       statusBadge.textContent = isCompleted ? 'Completed / Filed' : isReturned ? 'Returned (For Correction)' : 'In Progress';
       statusBadge.className = isCompleted
@@ -2529,6 +3177,9 @@
       const banner = document.getElementById('tracker-location-banner');
       const durInfo = getDocumentDurationInfo(doc);
       const durBadgeClass = getDurationBadgeStyle(durInfo.ms, isCompleted);
+      const overdueBadgeHtml = arta.isOverdue
+        ? `<span class="inline-flex items-center gap-1 ml-1.5 px-2 py-0.5 rounded-md text-xs font-extrabold bg-rose-600 text-white animate-pulse"><i data-lucide="alarm-clock-off" class="w-3 h-3"></i>${escapeHtml(arta.badgeText)}</span>`
+        : '';
 
       if (isCompleted) {
         banner.className = 'rounded-2xl p-4 border border-emerald-200 bg-emerald-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
@@ -2560,10 +3211,13 @@
             <div>
               <p class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Currently Returned To</p>
               <p class="text-sm font-bold text-slate-900">${escapeHtml(unitInfo.name)}</p>
-              <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-xs font-bold border ${durBadgeClass}">
-                <i data-lucide="hourglass" class="w-3 h-3"></i>
-                <span>Nasa unit na ito nang: ${escapeHtml(durInfo.text)}</span>
-              </span>
+              <div class="flex items-center flex-wrap gap-1 mt-1">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold border ${durBadgeClass}">
+                  <i data-lucide="hourglass" class="w-3 h-3"></i>
+                  <span>Nasa unit na ito nang: ${escapeHtml(durInfo.text)}</span>
+                </span>
+                ${overdueBadgeHtml}
+              </div>
             </div>
           </div>
           <span class="text-xs font-semibold text-rose-800 bg-white px-3 py-1.5 rounded-xl border border-rose-200 self-start sm:self-auto">
@@ -2584,10 +3238,13 @@
             <div>
               <p class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Currently Here</p>
               <p class="text-sm font-bold text-slate-900">${escapeHtml(unitInfo.name)}</p>
-              <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-xs font-bold border ${durBadgeClass}">
-                <i data-lucide="hourglass" class="w-3 h-3"></i>
-                <span>Nasa unit na ito nang: ${escapeHtml(durInfo.text)}</span>
-              </span>
+              <div class="flex items-center flex-wrap gap-1 mt-1">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold border ${durBadgeClass}">
+                  <i data-lucide="hourglass" class="w-3 h-3"></i>
+                  <span>Nasa unit na ito nang: ${escapeHtml(durInfo.text)}</span>
+                </span>
+                ${overdueBadgeHtml}
+              </div>
             </div>
           </div>
           <span class="text-xs font-semibold text-amber-900 bg-white px-3 py-1.5 rounded-xl border border-amber-200 self-start sm:self-auto">
@@ -2596,7 +3253,7 @@
         `;
       }
 
-      document.getElementById('tracker-stops-count').textContent = `${doc.history.length} ${doc.history.length === 1 ? 'movement' : 'movements'}`;
+      document.getElementById('tracker-stops-count').textContent = `${history.length} ${history.length === 1 ? 'movement' : 'movements'}`;
       renderMetroRoadmapAndAudit(doc);
 
       // Route Form vs Completed Notice
@@ -2633,57 +3290,89 @@
       }
 
       document.getElementById('tracker-modal').classList.remove('hidden');
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
     function closeTrackerModal() {
       if (isPublicTrackMode) return;
-      document.getElementById('tracker-modal').classList.add('hidden');
+      document.getElementById('tracker-modal')?.classList.add('hidden');
       selectedDocId = null;
     }
 
     // =========================================================================
-    // 7. PRINTABLE OFFICIAL ROUTING SLIP
+    // 9. PRINTABLE OFFICIAL ROUTING SLIP (SINGLE HALF A4 & 2-IN-1 WHOLE A4)
     // =========================================================================
-    function openPrintModal() {
-      if (!selectedDocId) return;
-      const doc = documents.find((d) => d.id === selectedDocId);
-      if (!doc) return;
+    function populateSlipSlot(slotSuffix, doc) {
+      const refEl = document.getElementById(`print-ref-no${slotSuffix}`);
+      const statusEl = document.getElementById(`print-status${slotSuffix}`);
+      const subjEl = document.getElementById(`print-subject${slotSuffix}`);
+      const qrContainer = document.getElementById(`print-qr-code${slotSuffix}`);
+      const tbody = document.getElementById(`print-table-body${slotSuffix}`);
 
-      document.getElementById('print-ref-no').textContent = doc.refNo;
-      document.getElementById('print-status').textContent =
+      if (!refEl || !statusEl || !subjEl || !qrContainer || !tbody) return;
+
+      if (!doc) {
+        // Blank slip template if user selects "Blank Routing Slip Form" for slot 2
+        refEl.textContent = '____________________';
+        statusEl.textContent = '________';
+        subjEl.textContent = '';
+        qrContainer.innerHTML = '<span class="text-[6.5px] text-center text-slate-400">BLANK SLIP</span>';
+        let blankRows = '';
+        for (let i = 0; i < 6; i++) {
+          blankRows += `
+            <tr class="h-5">
+              <td class="border border-black px-1 py-0.5">&nbsp;</td>
+              <td class="border border-black px-1 py-0.5">&nbsp;</td>
+              <td class="border border-black px-1 py-0.5">&nbsp;</td>
+              <td class="border border-black px-1 py-0.5">&nbsp;</td>
+              <td class="border border-black px-1 py-0.5">&nbsp;</td>
+              <td class="border border-black px-1 py-0.5">&nbsp;</td>
+              <td class="border border-black px-1 py-0.5">&nbsp;</td>
+            </tr>
+          `;
+        }
+        tbody.innerHTML = blankRows;
+        return;
+      }
+
+      refEl.textContent = doc.refNo;
+      statusEl.textContent =
         doc.status === 'COMPLETED'
           ? 'Completed / Filed'
           : doc.status === 'RETURNED'
           ? 'Returned (For Correction)'
           : 'In Progress';
-      document.getElementById('print-subject').textContent = doc.subject;
+      subjEl.textContent = doc.subject;
 
-      // Generate crisp QR Code that redirects directly to this document's view-only roadmap
-      const qrContainer = document.getElementById('print-qr-code');
       qrContainer.innerHTML = '';
       const trackUrl = buildRoadmapTrackUrl(doc);
-      if (typeof QRCode !== 'undefined') {
-        new QRCode(qrContainer, {
-          text: trackUrl,
-          width: 128,
-          height: 128,
-          colorDark: '#000000',
-          colorLight: '#ffffff',
-          correctLevel: QRCode.CorrectLevel.L,
-        });
-      } else {
-        qrContainer.innerHTML = '<span class="text-[7px] text-center text-slate-500">QR Offline</span>';
+      try {
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(qrContainer, {
+            text: trackUrl,
+            width: 128,
+            height: 128,
+            colorDark: '#000000',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.L,
+          });
+        } else {
+          qrContainer.innerHTML = '<span class="text-[7px] text-center text-slate-500">QR Offline</span>';
+        }
+      } catch (err) {
+        qrContainer.innerHTML = '<span class="text-[7px] text-center text-slate-500">QR Error</span>';
       }
 
-      const tbody = document.getElementById('print-table-body');
-      let rowsHtml = doc.history
+      const history = Array.isArray(doc.history) ? doc.history : [];
+      let rowsHtml = history
         .map((h, idx) => {
-          const fromLabel = `${h.fromUnit}${h.fromPerson ? ' / ' + h.fromPerson : ''}`;
-          const toLabel = `${h.toUnit}${h.toPerson ? ' / ' + h.toPerson : ''}`;
+          const fromShort = getUnitInfo(h.fromUnit).short;
+          const toShort = getUnitInfo(h.toUnit).short;
+          const fromLabel = `${fromShort}${h.fromPerson ? ' / ' + h.fromPerson : ''}`;
+          const toLabel = `${toShort}${h.toPerson ? ' / ' + h.toPerson : ''}`;
           const dwellMs = getStepDwellMs(doc, idx);
-          const isFinalCompleted = idx === doc.history.length - 1 && doc.status === 'COMPLETED';
-          const durationNote = isFinalCompleted ? 'Filed' : `${formatDurationMs(dwellMs)} @ ${h.toUnit}`;
+          const isFinalCompleted = idx === history.length - 1 && doc.status === 'COMPLETED';
+          const durationNote = isFinalCompleted ? 'Filed' : `${formatDurationMs(dwellMs)} @ ${toShort}`;
           return `
             <tr class="leading-tight">
               <td class="border border-black px-1 py-0.5 align-top">${escapeHtml(fromLabel)}</td>
@@ -2701,8 +3390,7 @@
         })
         .join('');
 
-      // Add blank continuation rows sized to fit cleanly inside Half A4 (target 6 total rows)
-      const blankCount = Math.max(1, 6 - doc.history.length);
+      const blankCount = Math.max(1, 6 - history.length);
       for (let i = 0; i < blankCount; i++) {
         rowsHtml += `
           <tr class="h-5">
@@ -2718,16 +3406,89 @@
       }
 
       tbody.innerHTML = rowsHtml;
+    }
+
+    function setPrintLayoutMode(mode) {
+      printLayoutMode = mode;
+      const btnSingle = document.getElementById('btn-layout-single');
+      const btnBatch = document.getElementById('btn-layout-batch');
+      const batchBar = document.getElementById('batch-selector-bar');
+      const cutDivider = document.getElementById('print-cut-divider');
+      const slot2 = document.getElementById('print-area-2');
+      const printBtnLabel = document.getElementById('btn-print-now-label');
+
+      if (mode === 'batch') {
+        document.body.classList.add('print-batch-a4');
+        btnSingle.className = 'px-2.5 py-1 rounded-md text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer';
+        btnBatch.className = 'px-2.5 py-1 rounded-md text-xs font-bold bg-amber-500 text-slate-950 transition cursor-pointer';
+        batchBar?.classList.remove('hidden');
+        cutDivider?.classList.remove('hidden');
+        if (slot2) {
+          slot2.classList.remove('hidden');
+          slot2.classList.add('flex');
+        }
+        if (printBtnLabel) printBtnLabel.textContent = 'Print 2-in-1 A4';
+      } else {
+        document.body.classList.remove('print-batch-a4');
+        btnSingle.className = 'px-2.5 py-1 rounded-md text-xs font-bold bg-amber-500 text-slate-950 transition cursor-pointer';
+        btnBatch.className = 'px-2.5 py-1 rounded-md text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer';
+        batchBar?.classList.add('hidden');
+        cutDivider?.classList.add('hidden');
+        if (slot2) {
+          slot2.classList.add('hidden');
+          slot2.classList.remove('flex');
+        }
+        if (printBtnLabel) printBtnLabel.textContent = 'Print Half A4';
+      }
+    }
+
+    function populateBatchSelectors(primaryDocId) {
+      const sel1 = document.getElementById('select-first-doc');
+      const sel2 = document.getElementById('select-second-doc');
+      if (!sel1 || !sel2) return;
+
+      const optionsHtml = documents
+        .map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.refNo)} — ${escapeHtml(d.subject.slice(0, 32))}</option>`)
+        .join('');
+
+      sel1.innerHTML = optionsHtml || '<option value="">No documents</option>';
+      sel2.innerHTML =
+        `<option value="__BLANK__">— Blank Routing Slip Form —</option>` + optionsHtml;
+
+      if (primaryDocId) {
+        sel1.value = primaryDocId;
+      }
+
+      const secondDoc = documents.find((d) => d.id !== sel1.value);
+      sel2.value = secondDoc ? secondDoc.id : '__BLANK__';
+    }
+
+    function openPrintModal(forceBatchMode = false) {
+      let primaryDoc = selectedDocId ? documents.find((d) => d.id === selectedDocId) : documents[0];
+      if (!primaryDoc && documents.length > 0) {
+        primaryDoc = documents[0];
+        selectedDocId = primaryDoc.id;
+      }
+
+      populateBatchSelectors(primaryDoc ? primaryDoc.id : '');
+      populateSlipSlot('', primaryDoc || null);
+
+      const sel2 = document.getElementById('select-second-doc');
+      const doc2 = sel2 && sel2.value !== '__BLANK__' ? documents.find((d) => d.id === sel2.value) : null;
+      populateSlipSlot('-2', doc2 || null);
+
+      setPrintLayoutMode(forceBatchMode ? 'batch' : 'single');
       document.getElementById('print-modal').classList.remove('hidden');
-      lucide.createIcons();
+      safeRenderIcons();
     }
 
     function closePrintModal() {
-      document.getElementById('print-modal').classList.add('hidden');
+      document.body.classList.remove('print-batch-a4');
+      document.getElementById('print-modal')?.classList.add('hidden');
     }
 
     // =========================================================================
-    // 8. EVENT LISTENERS & FORM HANDLERS
+    // 10. EVENT LISTENERS & FORM HANDLERS
     // =========================================================================
     function initEventListeners() {
       // Public View-Only Tracker Refresh Buttons (always active)
@@ -2742,144 +3503,233 @@
       // In QR View-Only mode, skip binding all dashboard, editing, routing, and printing listeners
       if (isPublicTrackMode) return;
 
-      // Manual Dashboard Sync Button
-      document.getElementById('btn-refresh-dashboard').addEventListener('click', async () => {
-        const ok = await syncFromSupabase(false);
-        if (ok) showToast('Synced latest routing slips from Supabase.');
+      // Unit Alert Station Selector & Sound Toggle
+      const stationSelect = document.getElementById('my-unit-station');
+      const btnSound = document.getElementById('btn-toggle-sound');
+      const iconSound = document.getElementById('icon-sound-status');
+
+      if (stationSelect) {
+        if (myUnitStation === 'Technical Unit') {
+          myUnitStation = 'TU';
+          safeStorageSet(MY_UNIT_KEY, 'TU');
+        }
+        stationSelect.value = myUnitStation;
+        stationSelect.addEventListener('change', (e) => {
+          myUnitStation = e.target.value;
+          safeStorageSet(MY_UNIT_KEY, myUnitStation);
+          showToast(
+            myUnitStation === 'ALL'
+              ? 'Monitoring incoming alerts for All Units.'
+              : `Incoming alerts set for ${getUnitInfo(myUnitStation).short}.`
+          );
+        });
+      }
+
+      const updateSoundIcon = () => {
+        if (!iconSound || !btnSound) return;
+        iconSound.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+        btnSound.className = soundEnabled
+          ? 'ml-1 p-1 rounded-lg bg-white/15 hover:bg-white/25 text-amber-300 transition cursor-pointer'
+          : 'ml-1 p-1 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 transition cursor-pointer';
+        safeRenderIcons({ nodes: [btnSound] });
+      };
+      updateSoundIcon();
+
+      btnSound?.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        safeStorageSet(SOUND_ENABLED_KEY, String(soundEnabled));
+        updateSoundIcon();
+        if (soundEnabled) {
+          playNotificationChime();
+          showToast('Incoming chime sound ON.');
+        } else {
+          showToast('Incoming chime sound muted.', 'warning');
+        }
+      });
+
+      // ARTA Overdue Filter Triggers
+      const filterToOverdue = () => {
+        activeStatusFilter = 'OVERDUE';
+        const statusSel = document.getElementById('status-filter');
+        if (statusSel) statusSel.value = 'OVERDUE';
+        renderDocumentList();
+      };
+      document.getElementById('btn-filter-overdue')?.addEventListener('click', filterToOverdue);
+      document.getElementById('kpi-card-overdue')?.addEventListener('click', filterToOverdue);
+
+      // Export Excel CSV Button
+      document.getElementById('btn-export-csv')?.addEventListener('click', exportRegistryToCsv);
+
+      // 2-in-1 A4 Batch Print Button on Dashboard
+      document.getElementById('btn-open-batch-print')?.addEventListener('click', () => {
+        if (documents.length === 0) {
+          showToast('Create at least one routing slip first before printing.', 'warning');
+          return;
+        }
+        openPrintModal(true);
       });
 
       // Search & Status Filter
-      document.getElementById('search-input').addEventListener('input', (e) => {
+      document.getElementById('search-input')?.addEventListener('input', (e) => {
         searchQuery = e.target.value;
         renderDocumentList();
       });
 
-      document.getElementById('status-filter').addEventListener('change', (e) => {
+      document.getElementById('status-filter')?.addEventListener('change', (e) => {
         activeStatusFilter = e.target.value;
         renderDocumentList();
       });
 
       // Tracker Drawer Close & Print Trigger
-      document.getElementById('btn-close-tracker').addEventListener('click', closeTrackerModal);
-      document.getElementById('tracker-backdrop').addEventListener('click', closeTrackerModal);
-      document.getElementById('btn-open-print').addEventListener('click', openPrintModal);
+      document.getElementById('btn-close-tracker')?.addEventListener('click', closeTrackerModal);
+      document.getElementById('tracker-backdrop')?.addEventListener('click', closeTrackerModal);
+      document.getElementById('btn-open-print')?.addEventListener('click', () => openPrintModal(false));
 
-      // Print Modal Controls
-      document.getElementById('btn-close-print').addEventListener('click', closePrintModal);
-      document.getElementById('print-backdrop').addEventListener('click', closePrintModal);
-      document.getElementById('btn-print-now').addEventListener('click', () => window.print());
-      document.getElementById('btn-copy-track-link').addEventListener('click', () => {
+      // Delete Document Confirmation Modal
+      const deleteModal = document.getElementById('delete-confirm-modal');
+      document.getElementById('btn-delete-doc')?.addEventListener('click', () => {
         if (!selectedDocId) return;
         const doc = documents.find((d) => d.id === selectedDocId);
+        if (!doc) return;
+        const textEl = document.getElementById('delete-confirm-text');
+        if (textEl) {
+          textEl.textContent = `Permanently delete ${doc.refNo} ("${doc.subject}") from the registry and Supabase?`;
+        }
+        deleteModal?.classList.remove('hidden');
+        safeRenderIcons();
+      });
+      document.getElementById('btn-cancel-delete')?.addEventListener('click', () => deleteModal?.classList.add('hidden'));
+      document.getElementById('delete-confirm-backdrop')?.addEventListener('click', () => deleteModal?.classList.add('hidden'));
+      document.getElementById('btn-proceed-delete')?.addEventListener('click', async () => {
+        if (!selectedDocId) return;
+        const targetId = selectedDocId;
+        const targetDoc = documents.find((d) => d.id === targetId);
+        const targetRef = targetDoc ? targetDoc.refNo : 'Document';
+
+        deleteModal?.classList.add('hidden');
+        closeTrackerModal();
+        documents = documents.filter((d) => d.id !== targetId);
+        saveDocumentsLocal();
+        renderDashboard();
+        await deleteDocFromSupabase(targetId);
+        showToast(`${targetRef} deleted.`);
+      });
+
+      // Print Modal Controls & Layout Switcher
+      document.getElementById('btn-close-print')?.addEventListener('click', closePrintModal);
+      document.getElementById('print-backdrop')?.addEventListener('click', closePrintModal);
+      document.getElementById('btn-print-now')?.addEventListener('click', () => window.print());
+      document.getElementById('btn-layout-single')?.addEventListener('click', () => setPrintLayoutMode('single'));
+      document.getElementById('btn-layout-batch')?.addEventListener('click', () => setPrintLayoutMode('batch'));
+
+      document.getElementById('select-first-doc')?.addEventListener('change', (e) => {
+        const d1 = documents.find((d) => d.id === e.target.value) || null;
+        populateSlipSlot('', d1);
+      });
+
+      document.getElementById('select-second-doc')?.addEventListener('change', (e) => {
+        const d2 = e.target.value !== '__BLANK__' ? documents.find((d) => d.id === e.target.value) : null;
+        populateSlipSlot('-2', d2 || null);
+      });
+
+      document.getElementById('btn-copy-track-link')?.addEventListener('click', () => {
+        const sel1 = document.getElementById('select-first-doc');
+        const activeId = (sel1 && sel1.value) || selectedDocId;
+        const doc = documents.find((d) => d.id === activeId);
         if (!doc) return;
         copyTextFallback(buildRoadmapTrackUrl(doc));
       });
 
-      // Supabase Status & QR Base URL Modal
-      const cloudModal = document.getElementById('cloud-modal');
-      const openCloudModal = () => {
-        document.getElementById('input-qr-base-url').value = getQrBaseUrl();
-        cloudModal.classList.remove('hidden');
-        lucide.createIcons();
-      };
-      const closeCloudModal = () => cloudModal.classList.add('hidden');
-
-      document.getElementById('btn-open-cloud-modal').addEventListener('click', openCloudModal);
-      document.getElementById('btn-close-cloud-modal').addEventListener('click', closeCloudModal);
-      document.getElementById('btn-cancel-cloud').addEventListener('click', closeCloudModal);
-      document.getElementById('cloud-backdrop').addEventListener('click', closeCloudModal);
-
-      document.getElementById('cloud-settings-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const qrUrl = document.getElementById('input-qr-base-url').value.trim();
-        if (qrUrl) {
-          localStorage.setItem(QR_BASE_URL_KEY, qrUrl);
-        } else {
-          localStorage.removeItem(QR_BASE_URL_KEY);
-        }
-        closeCloudModal();
-        await syncFromSupabase(false);
-        showToast('QR Base URL saved & synced with Supabase!');
-      });
-
-      // Local default image + persistent custom PNG letterhead upload and reset (PRESERVED)
+      // Local default image + persistent custom PNG letterhead upload (Applied to BOTH Top & Bottom Slips)
       const BG_STORAGE_KEY = 'pca_r10_custom_bg_v1';
       const DEFAULT_BG_SRC = 'Blue%20Cute%20Illustrative%20Baptism%20Invitation.png';
       const bgFileInput = document.getElementById('input-custom-bg');
-      const customBgImg = document.getElementById('print-custom-bg-img');
-      const vectorBg = document.getElementById('print-vector-bg');
-      const vectorLogos = document.getElementById('print-vector-logos');
+      const customBgImg1 = document.getElementById('print-custom-bg-img');
+      const customBgImg2 = document.getElementById('print-custom-bg-img-2');
+      const vectorBg1 = document.getElementById('print-vector-bg');
+      const vectorBg2 = document.getElementById('print-vector-bg-2');
+      const vectorLogos1 = document.getElementById('print-vector-logos');
+      const vectorLogos2 = document.getElementById('print-vector-logos-2');
       const resetBgBtn = document.getElementById('btn-reset-bg');
 
       function applyImageBgMode() {
-        customBgImg.classList.remove('hidden');
-        vectorBg.classList.add('hidden');
-        vectorLogos.classList.add('opacity-0');
+        customBgImg1?.classList.remove('hidden');
+        customBgImg2?.classList.remove('hidden');
+        vectorBg1?.classList.add('hidden');
+        vectorBg2?.classList.add('hidden');
+        vectorLogos1?.classList.add('opacity-0');
+        vectorLogos2?.classList.add('opacity-0');
       }
 
       function applyVectorFallbackMode() {
-        customBgImg.classList.add('hidden');
-        vectorBg.classList.remove('hidden');
-        vectorLogos.classList.remove('opacity-0');
+        customBgImg1?.classList.add('hidden');
+        customBgImg2?.classList.add('hidden');
+        vectorBg1?.classList.remove('hidden');
+        vectorBg2?.classList.remove('hidden');
+        vectorLogos1?.classList.remove('opacity-0');
+        vectorLogos2?.classList.remove('opacity-0');
       }
 
-      customBgImg.addEventListener('load', () => {
-        if (customBgImg.naturalWidth > 0) {
-          applyImageBgMode();
+      function setBothBackgroundSources(src) {
+        if (customBgImg1) customBgImg1.src = src;
+        if (customBgImg2) customBgImg2.src = src;
+      }
+
+      if (customBgImg1) {
+        customBgImg1.addEventListener('load', () => {
+          if (customBgImg1.naturalWidth > 0) {
+            applyImageBgMode();
+          }
+        });
+
+        customBgImg1.addEventListener('error', () => {
+          applyVectorFallbackMode();
+        });
+
+        const savedBg = safeStorageGet(BG_STORAGE_KEY);
+        if (savedBg) {
+          setBothBackgroundSources(savedBg);
+          resetBgBtn?.classList.remove('hidden');
+        } else {
+          setBothBackgroundSources(DEFAULT_BG_SRC);
         }
-      });
-
-      customBgImg.addEventListener('error', () => {
-        applyVectorFallbackMode();
-      });
-
-      const savedBg = localStorage.getItem(BG_STORAGE_KEY);
-      if (savedBg) {
-        customBgImg.src = savedBg;
-        resetBgBtn.classList.remove('hidden');
-      } else {
-        customBgImg.src = DEFAULT_BG_SRC;
       }
 
-      bgFileInput.addEventListener('change', (e) => {
+      bgFileInput?.addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
-        if (!file) return;
+        if (!file || !customBgImg1) return;
         const reader = new FileReader();
         reader.onload = (ev) => {
           const dataUrl = ev.target.result;
-          customBgImg.src = dataUrl;
+          setBothBackgroundSources(dataUrl);
           applyImageBgMode();
-          resetBgBtn.classList.remove('hidden');
-          try {
-            localStorage.setItem(BG_STORAGE_KEY, dataUrl);
-          } catch (err) {
-            console.warn('Image too large for localStorage; applied for current session only.');
-          }
+          resetBgBtn?.classList.remove('hidden');
+          safeStorageSet(BG_STORAGE_KEY, dataUrl);
           showToast('Background image saved & applied!');
         };
         reader.readAsDataURL(file);
       });
 
-      resetBgBtn.addEventListener('click', () => {
-        bgFileInput.value = '';
-        localStorage.removeItem(BG_STORAGE_KEY);
+      resetBgBtn?.addEventListener('click', () => {
+        if (bgFileInput) bgFileInput.value = '';
+        safeStorageRemove(BG_STORAGE_KEY);
         resetBgBtn.classList.add('hidden');
-        customBgImg.src = DEFAULT_BG_SRC;
+        setBothBackgroundSources(DEFAULT_BG_SRC);
         showToast('Reverted to default letterhead background.');
       });
 
       // Route / Return Mode Switcher Tabs
-      document.getElementById('tab-mode-forward').addEventListener('click', () => {
+      document.getElementById('tab-mode-forward')?.addEventListener('click', () => {
         const doc = documents.find((d) => d.id === selectedDocId);
         setRouteFormMode('forward', doc);
       });
-      document.getElementById('tab-mode-return').addEventListener('click', () => {
+      document.getElementById('tab-mode-return')?.addEventListener('click', () => {
         const doc = documents.find((d) => d.id === selectedDocId);
         setRouteFormMode('return', doc);
       });
 
       // Route / Forward / Return Document Form Submit
-      document.getElementById('route-document-form').addEventListener('submit', async (e) => {
+      document.getElementById('route-document-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedDocId) return;
         const doc = documents.find((d) => d.id === selectedDocId);
@@ -2895,12 +3745,16 @@
         const markCompleted = routeFormMode === 'forward' && document.getElementById('route-mark-completed').checked;
         const wasReturned = doc.status === 'RETURNED';
 
+        if (!Array.isArray(doc.history)) doc.history = [];
+
         if (routeFormMode === 'return') {
           const returnReason = document.getElementById('route-return-reason').value;
+          const normFromUnit = normalizeUnitId(doc.currentUnit);
+          const toShort = getUnitInfo(toUnit).short;
           doc.history.push({
             type: 'return',
             returnReason,
-            fromUnit: doc.currentUnit,
+            fromUnit: normFromUnit,
             fromPerson: sender,
             toUnit,
             toPerson,
@@ -2916,13 +3770,15 @@
           renderDashboard();
           openTrackerModal(doc.id);
           await saveDocToSupabase(doc);
-          showToast(`${doc.refNo} returned to ${toUnit} for correction.`, 'warning');
+          showToast(`${doc.refNo} returned to ${toShort} for correction.`, 'warning');
           return;
         }
 
+        const normFromUnit = normalizeUnitId(doc.currentUnit);
+        const toShort = getUnitInfo(toUnit).short;
         doc.history.push({
           type: wasReturned ? 'resubmit' : 'forward',
-          fromUnit: doc.currentUnit,
+          fromUnit: normFromUnit,
           fromPerson: sender,
           toUnit,
           toPerson,
@@ -2944,13 +3800,13 @@
           markCompleted
             ? `${doc.refNo} marked as Completed / Filed.`
             : wasReturned
-            ? `${doc.refNo} resubmitted (corrected) to ${toUnit}.`
-            : `${doc.refNo} routed to ${toUnit}.`
+            ? `${doc.refNo} resubmitted (corrected) to ${toShort}.`
+            : `${doc.refNo} routed to ${toShort}.`
         );
       });
 
       // Reopen Completed Document
-      document.getElementById('btn-reopen-doc').addEventListener('click', async () => {
+      document.getElementById('btn-reopen-doc')?.addEventListener('click', async () => {
         if (!selectedDocId) return;
         const doc = documents.find((d) => d.id === selectedDocId);
         if (!doc) return;
@@ -2966,6 +3822,7 @@
       const newModal = document.getElementById('new-doc-modal');
       const openNewModal = () => {
         document.getElementById('new-ref-no').value = generateNextRefNo();
+        document.getElementById('new-priority').value = 'REGULAR';
         document.getElementById('new-subject').value = '';
         document.getElementById('new-from-unit').value = 'AU';
         document.getElementById('new-to-unit').value = 'ORM';
@@ -2973,19 +3830,20 @@
         document.getElementById('new-recipient').value = '';
         document.getElementById('new-action-no').value = '1';
         document.getElementById('new-remarks').value = '';
-        newModal.classList.remove('hidden');
-        lucide.createIcons();
+        newModal?.classList.remove('hidden');
+        safeRenderIcons();
       };
-      const closeNewModal = () => newModal.classList.add('hidden');
+      const closeNewModal = () => newModal?.classList.add('hidden');
 
-      document.getElementById('btn-open-new-modal').addEventListener('click', openNewModal);
-      document.getElementById('btn-close-new-modal').addEventListener('click', closeNewModal);
-      document.getElementById('btn-cancel-new-modal').addEventListener('click', closeNewModal);
-      document.getElementById('new-doc-backdrop').addEventListener('click', closeNewModal);
+      document.getElementById('btn-open-new-modal')?.addEventListener('click', openNewModal);
+      document.getElementById('btn-close-new-modal')?.addEventListener('click', closeNewModal);
+      document.getElementById('btn-cancel-new-modal')?.addEventListener('click', closeNewModal);
+      document.getElementById('new-doc-backdrop')?.addEventListener('click', closeNewModal);
 
-      document.getElementById('new-doc-form').addEventListener('submit', async (e) => {
+      document.getElementById('new-doc-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const refNo = document.getElementById('new-ref-no').value.trim();
+        const priority = document.getElementById('new-priority').value || 'REGULAR';
         const subject = document.getElementById('new-subject').value.trim();
         const fromUnit = document.getElementById('new-from-unit').value;
         const toUnit = document.getElementById('new-to-unit').value;
@@ -2998,12 +3856,14 @@
           id: 'doc-' + Date.now(),
           refNo,
           subject,
+          priority,
           status: 'IN_PROGRESS',
           currentUnit: toUnit,
           createdAt: new Date().toISOString(),
           history: [
             {
               type: 'forward',
+              priority,
               fromUnit,
               fromPerson: sender,
               toUnit,
@@ -3022,58 +3882,44 @@
         closeNewModal();
         renderDashboard();
         await saveDocToSupabase(newDoc);
-        showToast(`Saved ${refNo} to Supabase! Opening print preview...`);
+        showToast(`Created ${refNo} with unique QR! Opening print preview...`);
         openTrackerModal(newDoc.id);
-        openPrintModal();
+        openPrintModal(false);
 
-        // Automatically launch print dialog for immediate physical hard copy
         setTimeout(() => {
-          window.print();
+          try {
+            window.print();
+          } catch (err) {
+            console.warn('Auto-print blocked by browser:', err);
+          }
         }, 450);
-      });
-
-      // Reset Sample Data Confirmation Modal
-      const confirmModal = document.getElementById('confirm-modal');
-      document.getElementById('btn-reset-data').addEventListener('click', () => {
-        confirmModal.classList.remove('hidden');
-        lucide.createIcons();
-      });
-      document.getElementById('btn-cancel-confirm').addEventListener('click', () => confirmModal.classList.add('hidden'));
-      document.getElementById('confirm-backdrop').addEventListener('click', () => confirmModal.classList.add('hidden'));
-      document.getElementById('btn-proceed-reset').addEventListener('click', async () => {
-        activeUnitFilter = 'ALL';
-        activeStatusFilter = 'ALL';
-        searchQuery = '';
-        document.getElementById('search-input').value = '';
-        document.getElementById('status-filter').value = 'ALL';
-        confirmModal.classList.add('hidden');
-        closeTrackerModal();
-        await resetSampleDataInSupabase();
-        renderDashboard();
-        showToast('Sample data has been restored in Supabase.');
       });
     }
 
     // =========================================================================
-    // 9. BOOTSTRAP APPLICATION
+    // 11. BOOTSTRAP APPLICATION
     // =========================================================================
     document.addEventListener('DOMContentLoaded', async () => {
-      // Immediately hide dashboard before rendering if opened via QR code link
-      if (hasTrackDeepLink()) {
-        activatePublicTrackMode();
-      }
-      populateSelectOptions();
-      loadDocumentsLocal();
-      initEventListeners();
+      try {
+        if (hasTrackDeepLink()) {
+          activatePublicTrackMode();
+        }
+        populateSelectOptions();
+        loadDocumentsLocal();
+        initEventListeners();
 
-      if (isPublicTrackMode) {
-        await handleDeepLinkTrack();
-      } else {
-        renderDashboard();
-        await syncFromSupabase(true);
-      }
+        if (isPublicTrackMode) {
+          await handleDeepLinkTrack();
+        } else {
+          renderDashboard();
+          await syncFromSupabase();
+        }
 
-      lucide.createIcons();
+        startAutoSync();
+        safeRenderIcons();
+      } catch (err) {
+        console.warn('Application bootstrap error:', err);
+      }
     });
   </script>
 </body>
