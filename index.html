@@ -123,6 +123,29 @@
       overflow: hidden;
       background-color: #ffffff;
     }
+
+    /* Ensure crisp QR Code rendering for phone camera scanning */
+    #print-qr-code img,
+    #print-qr-code canvas {
+      width: 72px !important;
+      height: 72px !important;
+      image-rendering: pixelated;
+    }
+
+    /* Strict Read-Only Lock when opened via QR Code scan */
+    body.qr-readonly-mode header,
+    body.qr-readonly-mode main,
+    body.qr-readonly-mode footer,
+    body.qr-readonly-mode #route-form-container,
+    body.qr-readonly-mode #btn-open-print,
+    body.qr-readonly-mode #btn-close-tracker,
+    body.qr-readonly-mode #btn-reopen-doc,
+    body.qr-readonly-mode #new-doc-modal,
+    body.qr-readonly-mode #print-modal,
+    body.qr-readonly-mode #confirm-modal,
+    body.qr-readonly-mode #cloud-modal {
+      display: none !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased">
@@ -147,13 +170,22 @@
             </div>
             <p class="text-xs text-emerald-100/90 mt-0.5 flex items-center gap-1.5">
               <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
-              <span>Zone 3, Poblacion, El Salvador City, Misamis Oriental</span>
+              <span>#30 Sotero Daumar St., Barangay 39, Cagayan de Oro City, 9000 Philippines</span>
             </p>
           </div>
         </div>
 
         <!-- Header Actions -->
-        <div class="flex items-center gap-2.5 self-start md:self-auto">
+        <div class="flex items-center gap-2.5 self-start md:self-auto flex-wrap">
+          <button
+            id="btn-open-cloud-modal"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 text-emerald-50 border border-white/15 transition cursor-pointer"
+            title="Configure live multi-device sync & QR base URL"
+          >
+            <i data-lucide="cloud" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span id="cloud-status-label">QR &amp; Sync</span>
+          </button>
           <button
             id="btn-reset-data"
             type="button"
@@ -205,7 +237,7 @@
         </div>
       </div>
 
-      <!-- Pending Action -->
+      <!-- Returned (May Mali) -->
       <div class="bg-white rounded-2xl border border-rose-200/90 p-5 shadow-sm flex items-center justify-between">
         <div>
           <p class="text-xs font-semibold uppercase tracking-wider text-rose-700">Returned (May Mali)</p>
@@ -326,7 +358,7 @@
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
       <p>Philippine Coconut Authority — Region X (Northern Mindanao) &bull; Digital Routing Slip System</p>
-      <p>Tel. No.: (088) 851-9668 &bull; Email: pca_regionx@pca.gov.ph</p>
+      <p>Tel. Nos.: (088) 859-2677 &bull; Email: pca_regionx@pca.gov.ph</p>
     </div>
   </footer>
 
@@ -335,12 +367,16 @@
     <!-- Backdrop -->
     <div id="tracker-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"></div>
 
-    <!-- Slide-over Panel -->
-    <div class="fixed inset-y-0 right-0 max-w-3xl w-full bg-white shadow-2xl flex flex-col overflow-hidden">
+    <!-- Slide-over Panel (Turns into full-page centered view in QR Public View-Only Mode) -->
+    <div id="tracker-panel" class="fixed inset-y-0 right-0 max-w-3xl w-full bg-white shadow-2xl flex flex-col overflow-hidden">
       <!-- Drawer Header -->
       <div class="bg-[#14532d] text-white px-5 sm:px-6 py-4 flex items-start justify-between gap-4 shrink-0">
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
+            <span id="public-readonly-badge" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-100 border border-emerald-300/30">
+              <i data-lucide="eye" class="w-3 h-3"></i>
+              <span>PCA Region X &bull; View-Only Tracker</span>
+            </span>
             <span id="tracker-ref-no" class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-400 text-slate-950">
               PCA-R10-2026-001
             </span>
@@ -353,6 +389,15 @@
           </h2>
         </div>
         <div class="flex items-center gap-2 shrink-0">
+          <button
+            id="btn-refresh-track"
+            type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition cursor-pointer"
+            title="Refresh latest document status"
+          >
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Refresh</span>
+          </button>
           <button
             id="btn-open-print"
             type="button"
@@ -612,7 +657,7 @@
             <i data-lucide="check-check" class="w-5 h-5"></i>
           </div>
           <h4 class="text-sm font-bold text-[#14532d]">Document Completed &amp; Filed</h4>
-          <p class="text-xs text-emerald-800/80">This routing slip has been marked as completed. You can still print the official routing slip or reopen it if further routing is needed.</p>
+          <p class="text-xs text-emerald-800/80">This routing slip has been marked as completed.</p>
           <button
             id="btn-reopen-doc"
             type="button"
@@ -623,7 +668,39 @@
           </button>
         </div>
 
+        <!-- Public View-Only Footer Notice (Shown only when accessed via QR scan) -->
+        <div id="public-readonly-footer" class="hidden text-center text-[11px] text-slate-500 pt-2 pb-1 border-t border-slate-200/80">
+          <p class="font-semibold text-slate-600">Philippine Coconut Authority — Region X (Northern Mindanao)</p>
+          <p class="mt-0.5">Public Document Status Tracker &bull; Read-Only View</p>
+        </div>
+
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== PUBLIC QR NOT FOUND VIEW (Prevents Dashboard Access) ==================== -->
+  <div id="public-not-found-view" class="fixed inset-0 z-50 hidden bg-slate-100 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 text-center space-y-4">
+      <div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+        <i data-lucide="file-x-2" class="w-7 h-7"></i>
+      </div>
+      <div>
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#14532d]/10 text-[#14532d]">
+          PCA Region X &bull; Document Tracker
+        </span>
+        <h2 class="text-base font-bold text-slate-900 mt-2">Document Not Found</h2>
+        <p id="public-not-found-msg" class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+          We could not find this routing slip in the registry. Please verify the QR code or contact the PCA Region X Records Unit.
+        </p>
+      </div>
+      <button
+        id="btn-retry-public-track"
+        type="button"
+        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#14532d] hover:bg-[#15803d] text-white transition cursor-pointer"
+      >
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+        <span>Try Refreshing</span>
+      </button>
     </div>
   </div>
 
@@ -788,7 +865,7 @@
             id="btn-reset-bg"
             type="button"
             class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/80 hover:bg-rose-500 text-white transition cursor-pointer"
-            title="Revert to built-in vector letterhead background"
+            title="Revert to default letterhead background"
           >
             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
             <span>Reset BG</span>
@@ -908,8 +985,8 @@
               </div>
 
               <!-- QR Code Box for Direct Roadmap Redirect -->
-              <div class="shrink-0 flex flex-col items-center justify-center border border-black p-1 bg-white">
-                <div id="print-qr-code" class="w-[50px] h-[50px] flex items-center justify-center"></div>
+              <div class="shrink-0 flex flex-col items-center justify-center border border-black p-1.5 bg-white">
+                <div id="print-qr-code" class="w-[72px] h-[72px] flex items-center justify-center"></div>
                 <span class="text-[6.2px] font-extrabold uppercase tracking-tight mt-0.5 text-center leading-none">Scan Roadmap</span>
               </div>
             </div>
@@ -992,6 +1069,63 @@
     </div>
   </div>
 
+  <!-- ==================== QR BASE URL & LIVE CLOUD SYNC MODAL ==================== -->
+  <div id="cloud-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
+    <div id="cloud-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+      <div class="bg-[#14532d] text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="qr-code" class="w-5 h-5 text-amber-300"></i>
+          <h3 class="text-sm font-bold">QR Code Link &amp; Live Multi-Device Sync</h3>
+        </div>
+        <button id="btn-close-cloud-modal" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="cloud-settings-form" class="p-5 space-y-4">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 leading-relaxed">
+          <strong>Read-Only QR Tracking:</strong> Scanning a printed QR opens a strictly view-only Roadmap (no dashboard or edit access). Connect a free Firebase Realtime Database URL below so all 6 units share live updates across devices.
+        </div>
+
+        <div>
+          <label for="input-qr-base-url" class="block text-xs font-semibold text-slate-700 mb-1">
+            Public Website URL (for QR Code Redirect)
+          </label>
+          <input
+            id="input-qr-base-url"
+            type="url"
+            placeholder="https://joashrautraut.github.io/PCAR10-RoutingSlip/"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+          />
+          <p class="text-[11px] text-slate-500 mt-1">Used when printing from local VS Code so phones open your live GitHub Pages site.</p>
+        </div>
+
+        <div>
+          <label for="input-cloud-db-url" class="block text-xs font-semibold text-slate-700 mb-1">
+            Optional: Firebase Realtime Database URL (Live Sync Across Units)
+          </label>
+          <input
+            id="input-cloud-db-url"
+            type="url"
+            placeholder="https://your-project-default-rtdb.firebaseio.com"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+          />
+          <p class="text-[11px] text-slate-500 mt-1">Leave blank for local browser storage. If set, all 6 units share one live registry.</p>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button id="btn-cancel-cloud" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#14532d] hover:bg-[#15803d] text-white transition cursor-pointer">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i>
+            <span>Save &amp; Sync</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== TOAST NOTIFICATION ==================== -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -1001,6 +1135,9 @@
     // 1. CONSTANTS & OFFICIAL PCA REGION X CONFIGURATION
     // =========================================================================
     const STORAGE_KEY = 'pca_r10_routing_docs_v2';
+    const QR_BASE_URL_KEY = 'pca_r10_qr_base_url_v1';
+    const CLOUD_DB_URL_KEY = 'pca_r10_cloud_db_url_v1';
+    const DEFAULT_PUBLIC_SITE_URL = 'https://joashrautraut.github.io/PCAR10-RoutingSlip/';
 
     const UNITS = [
       { id: 'ORM', name: 'ORM (Office of Regional Manager)', short: 'ORM', color: 'bg-emerald-100 text-emerald-900 border-emerald-200' },
@@ -1206,10 +1343,75 @@
     let selectedDocId = null;
     let routeFormMode = 'forward'; // 'forward' | 'return'
     let selectedAuditIndex = null;
+    let isPublicTrackMode = false; // True when opened via QR scan (strictly view-only, no dashboard)
 
     // =========================================================================
-    // 3. HELPER FUNCTIONS
+    // 3. HELPER FUNCTIONS, STORAGE & CLOUD SYNC
     // =========================================================================
+    function getQrBaseUrl() {
+      const saved = (localStorage.getItem(QR_BASE_URL_KEY) || '').trim();
+      if (saved && saved.includes('joashraut.github.io')) {
+        const fixed = saved.replace('joashraut.github.io', 'joashrautraut.github.io');
+        localStorage.setItem(QR_BASE_URL_KEY, fixed);
+        return fixed.endsWith('/') ? fixed : fixed + '/';
+      }
+      if (saved) return saved.endsWith('/') ? saved : saved + '/';
+      const current = window.location.href.split('?')[0].split('#')[0];
+      if (
+        current.startsWith('http://localhost') ||
+        current.startsWith('http://127.') ||
+        current.startsWith('file://') ||
+        current.startsWith('about:')
+      ) {
+        return DEFAULT_PUBLIC_SITE_URL;
+      }
+      return current;
+    }
+
+    function getCloudDbUrl() {
+      const raw = (localStorage.getItem(CLOUD_DB_URL_KEY) || '').trim();
+      return raw ? raw.replace(/\/+$/, '') : '';
+    }
+
+    function updateCloudBadge() {
+      const label = document.getElementById('cloud-status-label');
+      if (!label) return;
+      label.textContent = getCloudDbUrl() ? 'Live Sync ON' : 'QR & Sync';
+    }
+
+    async function syncFromCloud() {
+      const dbUrl = getCloudDbUrl();
+      if (!dbUrl) return false;
+      try {
+        const res = await fetch(`${dbUrl}/pca_r10_docs.json`);
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          documents = data;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+          if (!isPublicTrackMode) renderDashboard();
+          return true;
+        }
+      } catch (err) {
+        console.warn('Cloud sync fetch failed:', err);
+      }
+      return false;
+    }
+
+    async function pushToCloud() {
+      const dbUrl = getCloudDbUrl();
+      if (!dbUrl) return;
+      try {
+        await fetch(`${dbUrl}/pca_r10_docs.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(documents),
+        });
+      } catch (err) {
+        console.warn('Cloud sync push failed:', err);
+      }
+    }
+
     function loadDocuments() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -1224,19 +1426,29 @@
         console.error('Failed to read from localStorage:', e);
       }
       documents = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_DOCS));
-      saveDocuments();
+      saveDocuments(false);
     }
 
-    function saveDocuments() {
+    function saveDocuments(syncCloud = true) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
       } catch (e) {
         console.error('Failed to save to localStorage:', e);
       }
+      if (syncCloud) {
+        pushToCloud();
+      }
     }
 
     function getUnitInfo(unitId) {
-      return UNITS.find((u) => u.id === unitId) || { id: unitId, name: unitId, short: unitId, color: 'bg-slate-100 text-slate-800 border-slate-200' };
+      return (
+        UNITS.find((u) => u.id === unitId) || {
+          id: unitId,
+          name: unitId,
+          short: unitId,
+          color: 'bg-slate-100 text-slate-800 border-slate-200',
+        }
+      );
     }
 
     function getActionLabel(actionNo) {
@@ -1326,9 +1538,46 @@
       return { ms: elapsedMs, text: formatDurationMs(elapsedMs), label: 'At current unit' };
     }
 
-    function buildRoadmapTrackUrl(refNo) {
-      const baseUrl = window.location.href.split('?')[0].split('#')[0];
-      return `${baseUrl}?track=${encodeURIComponent(refNo)}#track=${encodeURIComponent(refNo)}`;
+    function decodeDocFromQr(encodedStr) {
+      try {
+        const padded = encodedStr.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonStr = decodeURIComponent(escape(atob(padded)));
+        const p = JSON.parse(jsonStr);
+        if (!p || !p.r || !Array.isArray(p.h)) return null;
+        return {
+          id: 'doc-qr-' + Date.now(),
+          refNo: p.r,
+          subject: p.s || 'Scanned Routing Slip',
+          status: p.st || 'IN_PROGRESS',
+          currentUnit: p.c || (p.h[p.h.length - 1] ? p.h[p.h.length - 1].to : 'ORM'),
+          createdAt: new Date().toISOString(),
+          history: p.h.map((item) => ({
+            type: item.t === 'r' ? 'return' : item.t === 'rs' ? 'resubmit' : 'forward',
+            returnReason: item.rr || '',
+            fromUnit: item.f || '',
+            fromPerson: item.sn || '',
+            toUnit: item.to || '',
+            toPerson: item.tp || '',
+            date: item.d || getCurrentDateInput(),
+            time: item.tm || '08:00',
+            sender: item.sn || '',
+            actionNo: Number(item.a || 2),
+            remarks: item.rm || '',
+          })),
+        };
+      } catch (err) {
+        console.warn('Failed to decode QR payload:', err);
+        return null;
+      }
+    }
+
+    // Build a short, easy-to-scan QR URL that redirects straight to the view-only Roadmap
+    function buildRoadmapTrackUrl(doc) {
+      const baseUrl = getQrBaseUrl();
+      const refNo = typeof doc === 'string' ? doc : doc.refNo;
+      const dbUrl = getCloudDbUrl();
+      const dbParam = dbUrl ? `&db=${encodeURIComponent(dbUrl)}` : '';
+      return `${baseUrl}?track=${encodeURIComponent(refNo)}&view=1${dbParam}`;
     }
 
     function copyTextFallback(text) {
@@ -1347,22 +1596,126 @@
       document.body.removeChild(tempInput);
     }
 
-    function handleDeepLinkTrack() {
+    function hasTrackDeepLink() {
       const params = new URLSearchParams(window.location.search);
-      let trackRef = params.get('track');
-      if (!trackRef && window.location.hash && window.location.hash.startsWith('#track=')) {
-        trackRef = decodeURIComponent(window.location.hash.replace('#track=', ''));
+      if (params.get('track') || params.get('view') === '1') return true;
+      if (
+        window.location.hash &&
+        (window.location.hash.startsWith('#d=') || window.location.hash.startsWith('#track='))
+      ) {
+        return true;
       }
-      if (!trackRef) return;
+      return false;
+    }
+
+    function activatePublicTrackMode() {
+      isPublicTrackMode = true;
+      document.body.classList.add('qr-readonly-mode');
+
+      // Completely remove dashboard and all editing/admin modals from DOM so QR scanners can never access or edit
+      document.querySelector('header')?.remove();
+      document.querySelector('main')?.remove();
+      document.querySelector('footer')?.remove();
+      [
+        'route-form-container',
+        'btn-close-tracker',
+        'btn-open-print',
+        'btn-reopen-doc',
+        'new-doc-modal',
+        'print-modal',
+        'confirm-modal',
+        'cloud-modal',
+      ].forEach((id) => document.getElementById(id)?.remove());
+
+      // Convert tracker drawer into a full-screen centered view-only roadmap page
+      const trackerModal = document.getElementById('tracker-modal');
+      const trackerBackdrop = document.getElementById('tracker-backdrop');
+      const trackerPanel = document.getElementById('tracker-panel');
+      if (trackerModal) {
+        trackerModal.className = 'fixed inset-0 z-40 hidden bg-slate-100 overflow-y-auto flex justify-center items-start sm:p-6';
+      }
+      if (trackerBackdrop) trackerBackdrop.classList.add('hidden');
+      if (trackerPanel) {
+        trackerPanel.className = 'relative max-w-4xl w-full bg-white shadow-xl sm:rounded-2xl flex flex-col overflow-hidden min-h-screen sm:min-h-0';
+      }
+
+      // Show view-only indicators and refresh button
+      document.getElementById('public-readonly-badge')?.classList.remove('hidden');
+      document.getElementById('btn-refresh-track')?.classList.remove('hidden');
+      document.getElementById('public-readonly-footer')?.classList.remove('hidden');
+    }
+
+    function showPublicNotFound(refLabel) {
+      document.getElementById('tracker-modal')?.classList.add('hidden');
+      const notFoundEl = document.getElementById('public-not-found-view');
+      const msgEl = document.getElementById('public-not-found-msg');
+      if (msgEl && refLabel) {
+        msgEl.textContent = `Document "${refLabel}" was not found in the registry. If this is a newly created slip, make sure Live Cloud Sync is connected on the office computer.`;
+      }
+      if (notFoundEl) notFoundEl.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    async function handleDeepLinkTrack() {
+      const params = new URLSearchParams(window.location.search);
+      const dbParam = params.get('db');
+      if (dbParam && !getCloudDbUrl()) {
+        localStorage.setItem(CLOUD_DB_URL_KEY, dbParam.trim());
+        updateCloudBadge();
+        await syncFromCloud();
+      }
+
+      let trackRef = params.get('track');
+      let embeddedData = null;
+
+      if (window.location.hash) {
+        if (window.location.hash.startsWith('#d=')) {
+          embeddedData = window.location.hash.slice(3);
+        } else if (window.location.hash.startsWith('#track=') && !trackRef) {
+          trackRef = decodeURIComponent(window.location.hash.replace('#track=', ''));
+        }
+      }
+
+      if (!trackRef && !embeddedData) return;
+
+      // Lock interface into Read-Only Public Tracker Mode (no dashboard, no editing)
+      activatePublicTrackMode();
+      document.getElementById('public-not-found-view')?.classList.add('hidden');
+
+      if (embeddedData) {
+        const scannedDoc = decodeDocFromQr(embeddedData);
+        if (scannedDoc) {
+          const existingIdx = documents.findIndex(
+            (d) => d.refNo.toLowerCase() === scannedDoc.refNo.toLowerCase()
+          );
+          if (existingIdx === -1) {
+            documents.unshift(scannedDoc);
+            saveDocuments(false);
+            openTrackerModal(scannedDoc.id);
+            return;
+          } else {
+            if (scannedDoc.history.length > documents[existingIdx].history.length) {
+              documents[existingIdx] = { ...scannedDoc, id: documents[existingIdx].id };
+              saveDocuments(false);
+            }
+            openTrackerModal(documents[existingIdx].id);
+            return;
+          }
+        }
+      }
+
+      if (!trackRef) {
+        showPublicNotFound('');
+        return;
+      }
 
       const foundDoc = documents.find(
         (d) => d.refNo.toLowerCase() === trackRef.trim().toLowerCase() || d.id === trackRef.trim()
       );
       if (foundDoc) {
         openTrackerModal(foundDoc.id);
-        showToast(`QR Redirect: Viewing live roadmap for ${foundDoc.refNo}`);
       } else {
-        showToast(`Document "${trackRef}" not found in registry.`, 'warning');
+        showPublicNotFound(trackRef.trim());
       }
     }
 
@@ -1661,7 +2014,6 @@
         })
         .join('');
 
-      // Attach click listeners
       document.querySelectorAll('.doc-row').forEach((row) => {
         row.addEventListener('click', () => {
           const id = row.getAttribute('data-doc-id');
@@ -1738,13 +2090,11 @@
         submitBtn.className = 'inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition cursor-pointer';
         submitLabel.textContent = 'Return Document (May Mali)';
 
-        // Default destination to previous sender unit if available
         if (doc && doc.history.length > 0) {
           const lastEntry = doc.history[doc.history.length - 1];
           document.getElementById('route-to-unit').value = lastEntry.fromUnit;
           document.getElementById('route-recipient').value = lastEntry.sender || '';
         }
-        // Auto-suggest official Action No. 14 (Notation & Return)
         document.getElementById('route-action-no').value = '14';
       } else {
         tabForward.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer bg-[#14532d] text-white shadow-xs';
@@ -1776,7 +2126,6 @@
       const metroEl = document.getElementById('roadmap-metro-track');
       const auditEl = document.getElementById('roadmap-audit-list');
 
-      // Build stations array: Origin station + each history movement's destination
       const stations = [];
       if (doc.history.length > 0) {
         stations.push({
@@ -1802,18 +2151,15 @@
         selectedAuditIndex = doc.history.length - 1;
       }
 
-      // Render Metro Horizontal Stepper
       let metroHtml = '<div class="inline-flex items-center min-w-full gap-0">';
       stations.forEach((st, idx) => {
         const isLast = idx === stations.length - 1;
         const u = getUnitInfo(st.unitId);
         const isSelected = st.stepIndex === selectedAuditIndex;
 
-        // Connector before station (except origin)
         if (idx > 0) {
           const isReturnLink = st.incomingType === 'return';
           const isResubmitLink = st.incomingType === 'resubmit';
-          // Time elapsed from the previous movement before being sent to this next unit
           let transitBadge = '';
           if (st.stepIndex > 0) {
             const prevStep = doc.history[st.stepIndex - 1];
@@ -1850,12 +2196,10 @@
           `;
         }
 
-        // Determine Station Node Style
         let circleClass = 'bg-emerald-600 text-white border-emerald-700';
         let iconName = 'check';
         let floatingBadge = '';
 
-        // Calculate dwell duration at this station (each next unit sent to)
         let stationDurationText = '';
         let stationDurationClass = 'bg-slate-100 text-slate-600 border-slate-200';
         if (!st.isOrigin && st.entry) {
@@ -1948,9 +2292,10 @@
           ${unitTotals
             .map((item) => {
               const uInfo = getUnitInfo(item.unitId);
-              const badgeStyle = item.ms === 0 && isCompleted
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : getDurationBadgeStyle(item.ms, false);
+              const badgeStyle =
+                item.ms === 0 && isCompleted
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : getDurationBadgeStyle(item.ms, false);
               return `
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs shadow-2xs">
                   <span class="font-bold text-slate-800">${escapeHtml(uInfo.short)}</span>
@@ -1974,7 +2319,6 @@
           const isReturnStep = step.type === 'return';
           const isResubmitStep = step.type === 'resubmit';
 
-          // Dwell time at destination unit for this step
           const dwellMs = getStepDwellMs(doc, idx);
           const nextStep = doc.history[idx + 1];
           let dwellLabel = '';
@@ -2050,7 +2394,6 @@
         })
         .join('');
 
-      // Click handlers to highlight selected station/card
       metroEl.querySelectorAll('.metro-node-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           selectedAuditIndex = Number(btn.getAttribute('data-audit-idx'));
@@ -2192,15 +2535,25 @@
       // Route Form vs Completed Notice
       const formContainer = document.getElementById('route-form-container');
       const completedNotice = document.getElementById('completed-notice');
+      const reopenBtn = document.getElementById('btn-reopen-doc');
 
-      if (isCompleted) {
-        formContainer.classList.add('hidden');
-        completedNotice.classList.remove('hidden');
+      if (isPublicTrackMode) {
+        // Strictly view-only when opened from QR scan: ensure no editing controls exist
+        if (formContainer) formContainer.remove();
+        if (reopenBtn) reopenBtn.remove();
+        if (isCompleted) {
+          completedNotice?.classList.remove('hidden');
+        } else {
+          completedNotice?.classList.add('hidden');
+        }
+      } else if (isCompleted) {
+        if (formContainer) formContainer.classList.add('hidden');
+        completedNotice?.classList.remove('hidden');
+        if (reopenBtn) reopenBtn.classList.remove('hidden');
       } else {
-        formContainer.classList.remove('hidden');
-        completedNotice.classList.add('hidden');
+        if (formContainer) formContainer.classList.remove('hidden');
+        completedNotice?.classList.add('hidden');
 
-        // Pre-fill route form defaults
         document.getElementById('route-from-unit').value = unitInfo.name;
         document.getElementById('route-sender').value = '';
         document.getElementById('route-recipient').value = '';
@@ -2218,6 +2571,8 @@
     }
 
     function closeTrackerModal() {
+      // Prevent closing into the dashboard when in QR public view-only mode
+      if (isPublicTrackMode) return;
       document.getElementById('tracker-modal').classList.add('hidden');
       selectedDocId = null;
     }
@@ -2239,18 +2594,18 @@
           : 'In Progress';
       document.getElementById('print-subject').textContent = doc.subject;
 
-      // Generate QR Code that redirects directly to this document's live roadmap
+      // Generate crisp QR Code that redirects directly to this document's view-only roadmap
       const qrContainer = document.getElementById('print-qr-code');
       qrContainer.innerHTML = '';
-      const trackUrl = buildRoadmapTrackUrl(doc.refNo);
+      const trackUrl = buildRoadmapTrackUrl(doc);
       if (typeof QRCode !== 'undefined') {
         new QRCode(qrContainer, {
           text: trackUrl,
-          width: 50,
-          height: 50,
+          width: 128,
+          height: 128,
           colorDark: '#000000',
           colorLight: '#ffffff',
-          correctLevel: QRCode.CorrectLevel.M,
+          correctLevel: QRCode.CorrectLevel.L,
         });
       } else {
         qrContainer.innerHTML = '<span class="text-[7px] text-center text-slate-500">QR Offline</span>';
@@ -2263,9 +2618,7 @@
           const toLabel = `${h.toUnit}${h.toPerson ? ' / ' + h.toPerson : ''}`;
           const dwellMs = getStepDwellMs(doc, idx);
           const isFinalCompleted = idx === doc.history.length - 1 && doc.status === 'COMPLETED';
-          const durationNote = isFinalCompleted
-            ? 'Filed'
-            : `${formatDurationMs(dwellMs)} @ ${h.toUnit}`;
+          const durationNote = isFinalCompleted ? 'Filed' : `${formatDurationMs(dwellMs)} @ ${h.toUnit}`;
           return `
             <tr class="leading-tight">
               <td class="border border-black px-1 py-0.5 align-top">${escapeHtml(fromLabel)}</td>
@@ -2283,11 +2636,11 @@
         })
         .join('');
 
-      // Add blank continuation rows sized to fit cleanly inside Half A4 (target 5 total rows)
-      const blankCount = Math.max(1, 5 - doc.history.length);
+      // Add blank continuation rows sized to fit cleanly inside Half A4 (target 6 total rows)
+      const blankCount = Math.max(1, 6 - doc.history.length);
       for (let i = 0; i < blankCount; i++) {
         rowsHtml += `
-          <tr class="h-4">
+          <tr class="h-5">
             <td class="border border-black px-1 py-0.5">&nbsp;</td>
             <td class="border border-black px-1 py-0.5">&nbsp;</td>
             <td class="border border-black px-1 py-0.5">&nbsp;</td>
@@ -2312,6 +2665,19 @@
     // 8. EVENT LISTENERS & FORM HANDLERS
     // =========================================================================
     function initEventListeners() {
+      // Public View-Only Tracker Refresh Buttons (always active)
+      const refreshPublicTrack = async () => {
+        await syncFromCloud();
+        await handleDeepLinkTrack();
+        showToast('Document status refreshed.');
+      };
+      document.getElementById('btn-refresh-track')?.addEventListener('click', refreshPublicTrack);
+      document.getElementById('btn-retry-public-track')?.addEventListener('click', refreshPublicTrack);
+      window.addEventListener('hashchange', handleDeepLinkTrack);
+
+      // In QR View-Only mode, skip binding all dashboard, editing, routing, and printing listeners
+      if (isPublicTrackMode) return;
+
       // Search & Status Filter
       document.getElementById('search-input').addEventListener('input', (e) => {
         searchQuery = e.target.value;
@@ -2336,7 +2702,47 @@
         if (!selectedDocId) return;
         const doc = documents.find((d) => d.id === selectedDocId);
         if (!doc) return;
-        copyTextFallback(buildRoadmapTrackUrl(doc.refNo));
+        copyTextFallback(buildRoadmapTrackUrl(doc));
+      });
+
+      // Cloud Sync & QR Base URL Modal
+      const cloudModal = document.getElementById('cloud-modal');
+      const openCloudModal = () => {
+        document.getElementById('input-qr-base-url').value = getQrBaseUrl();
+        document.getElementById('input-cloud-db-url').value = getCloudDbUrl();
+        cloudModal.classList.remove('hidden');
+        lucide.createIcons();
+      };
+      const closeCloudModal = () => cloudModal.classList.add('hidden');
+
+      document.getElementById('btn-open-cloud-modal').addEventListener('click', openCloudModal);
+      document.getElementById('btn-close-cloud-modal').addEventListener('click', closeCloudModal);
+      document.getElementById('btn-cancel-cloud').addEventListener('click', closeCloudModal);
+      document.getElementById('cloud-backdrop').addEventListener('click', closeCloudModal);
+
+      document.getElementById('cloud-settings-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const qrUrl = document.getElementById('input-qr-base-url').value.trim();
+        const dbUrl = document.getElementById('input-cloud-db-url').value.trim();
+        if (qrUrl) {
+          localStorage.setItem(QR_BASE_URL_KEY, qrUrl);
+        } else {
+          localStorage.removeItem(QR_BASE_URL_KEY);
+        }
+        if (dbUrl) {
+          localStorage.setItem(CLOUD_DB_URL_KEY, dbUrl);
+        } else {
+          localStorage.removeItem(CLOUD_DB_URL_KEY);
+        }
+        updateCloudBadge();
+        closeCloudModal();
+        if (dbUrl) {
+          const synced = await syncFromCloud();
+          if (!synced) await pushToCloud();
+          showToast('QR URL & Live Cloud Sync saved!');
+        } else {
+          showToast('QR Base URL saved!');
+        }
       });
 
       // Local default image + persistent custom PNG letterhead upload and reset
@@ -2370,7 +2776,6 @@
         applyVectorFallbackMode();
       });
 
-      // Check if user previously uploaded a custom background; otherwise load the local default image
       const savedBg = localStorage.getItem(BG_STORAGE_KEY);
       if (savedBg) {
         customBgImg.src = savedBg;
@@ -2405,9 +2810,6 @@
         customBgImg.src = DEFAULT_BG_SRC;
         showToast('Reverted to default letterhead background.');
       });
-
-      // Listen for hash changes (e.g., QR redirect navigation)
-      window.addEventListener('hashchange', handleDeepLinkTrack);
 
       // Route / Return Mode Switcher Tabs
       document.getElementById('tab-mode-forward').addEventListener('click', () => {
@@ -2541,6 +2943,7 @@
           createdAt: new Date().toISOString(),
           history: [
             {
+              type: 'forward',
               fromUnit,
               fromPerson: sender,
               toUnit,
@@ -2558,13 +2961,14 @@
         saveDocuments();
         closeNewModal();
         renderDashboard();
-        showToast(`Created routing slip ${refNo}. Preparing hard copy for printing...`);
+        showToast(`Created routing slip ${refNo}. Opening print preview...`);
         openTrackerModal(newDoc.id);
         openPrintModal();
-        // Brief delay to ensure the QR code and Half A4 layout finish rendering before printing
+
+        // Automatically launch print dialog for immediate physical hard copy
         setTimeout(() => {
           window.print();
-        }, 350);
+        }, 450);
       });
 
       // Reset Sample Data Confirmation Modal
@@ -2593,12 +2997,20 @@
     // =========================================================================
     // 9. BOOTSTRAP APPLICATION
     // =========================================================================
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Immediately hide dashboard before rendering if opened via QR code link
+      if (hasTrackDeepLink()) {
+        activatePublicTrackMode();
+      }
       populateSelectOptions();
       loadDocuments();
+      updateCloudBadge();
       initEventListeners();
-      renderDashboard();
-      handleDeepLinkTrack();
+      if (!isPublicTrackMode) {
+        renderDashboard();
+      }
+      await syncFromCloud();
+      await handleDeepLinkTrack();
       lucide.createIcons();
     });
   </script>
