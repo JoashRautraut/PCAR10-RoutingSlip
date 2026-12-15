@@ -7,8 +7,8 @@
         {
             "type": "chrome",
             "request": "launch",
-            "name": "Open pca_routing_slip_system.html",
-            "file": "d:\\Routing slip sys\\pca_routing_slip_system.html"
+            "name": "Open PCA Routing Slip",
+            "file": "d:\\Routing slip sys\\index.html"
         }
     ]
 }
