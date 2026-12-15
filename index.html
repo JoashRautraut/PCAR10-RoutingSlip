@@ -217,7 +217,7 @@
           PCA Region X Routing System
         </h1>
         <p class="text-xs text-emerald-100/85 mt-0.5">
-          Sign in with your Name &amp; Unit/Province PIN, or Register your Name
+          Sign in with your registered name, office, and matching Unit/Province PIN
         </p>
 
         <!-- Auth Mode Switcher Tabs: Sign In | Register -->
@@ -349,7 +349,7 @@
                 <i id="icon-pin-eye" data-lucide="eye" class="w-4 h-4"></i>
               </button>
             </div>
-            <p id="login-pin-helper" class="text-[11px] text-slate-400 mt-1">Ask your System Administrator for your assigned Unit or Province PIN.</p>
+            <p id="login-pin-helper" class="text-[11px] text-slate-400 mt-1">Register your name and office on this browser before your first sign-in. Ask your System Administrator for your office PIN.</p>
           </div>
 
           <button
@@ -521,6 +521,15 @@
             <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
             <span id="cloud-status-label">Connecting...</span>
           </span>
+
+          <button
+            id="btn-manage-staff"
+            type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer"
+          >
+            <i data-lucide="users-round" class="w-4 h-4"></i>
+            <span>Manage Staff</span>
+          </button>
 
           <!-- New Routing Slip Button -->
           <button
@@ -1425,6 +1434,28 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN REGISTERED STAFF MANAGEMENT ==================== -->
+  <div id="staff-admin-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
+    <div id="staff-admin-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="bg-[#14532d] text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-base font-bold">Manage Registered Staff</h2>
+          <p class="text-[11px] text-emerald-100 mt-0.5">Enable or disable a saved staff profile.</p>
+        </div>
+        <button id="btn-close-staff-admin" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" title="Close">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <p class="text-xs leading-relaxed text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-3">
+          Staff profiles and disabled status are stored only in this browser. Disable blocks that exact name and office here; Remove only clears the saved profile and does not prevent sign-in. Shared Unit/Province PINs are not revoked, and these changes do not apply on other devices.
+        </p>
+        <div id="staff-admin-list" class="space-y-2"></div>
+      </div>
     </div>
   </div>
 
@@ -3471,6 +3502,28 @@
       safeStorageSet(REGISTERED_USERS_KEY, JSON.stringify(sanitized));
     }
 
+    function getStaffIdentityKey(staff) {
+      return JSON.stringify(
+        [staff.unitId, staff.firstName, staff.lastName].map((value) =>
+          String(value || '').trim().toLowerCase()
+        )
+      );
+    }
+
+    function isRegisteredStaffDisabled(staff) {
+      const identityKey = getStaffIdentityKey(staff);
+      return getRegisteredStaffList().some(
+        (registeredStaff) => registeredStaff.isDisabled && getStaffIdentityKey(registeredStaff) === identityKey
+      );
+    }
+
+    function isRegisteredStaff(staff) {
+      const identityKey = getStaffIdentityKey(staff);
+      return getRegisteredStaffList().some(
+        (registeredStaff) => !registeredStaff.isDisabled && getStaffIdentityKey(registeredStaff) === identityKey
+      );
+    }
+
     function upsertRegisteredStaff(entry) {
       if (entry.unitId === 'ADMIN' || isAdminIdentity(entry.firstName, entry.lastName)) return;
       const list = getRegisteredStaffList();
@@ -3522,6 +3575,7 @@
       const unitEl = document.getElementById('header-user-unit');
       if (nameEl) nameEl.textContent = displayFullName;
       if (unitEl) unitEl.textContent = session.label;
+      document.getElementById('btn-manage-staff')?.classList.toggle('hidden', !isCurrentUserAdmin());
 
       // Sync incoming alert station to logged-in unit automatically
       myUnitStation = session.station || 'ALL';
@@ -3574,7 +3628,7 @@
       const listEl = document.getElementById('saved-accounts-list');
       if (!section || !listEl) return;
 
-      const staffList = getRegisteredStaffList();
+      const staffList = getRegisteredStaffList().filter((staff) => !staff.isDisabled);
       if (staffList.length === 0) {
         section.classList.add('hidden');
         listEl.innerHTML = '';
@@ -3607,6 +3661,54 @@
       });
 
       safeRenderIcons();
+    }
+
+    function renderAdminStaffList() {
+      const listEl = document.getElementById('staff-admin-list');
+      if (!listEl) return;
+
+      const staffList = getRegisteredStaffList();
+      if (staffList.length === 0) {
+        listEl.innerHTML = '<p class="text-sm text-slate-500 text-center py-8">No registered staff profiles in this browser.</p>';
+        return;
+      }
+
+      listEl.innerHTML = staffList
+        .map((staff) => {
+          const identityKey = getStaffIdentityKey(staff);
+          const isDisabled = Boolean(staff.isDisabled);
+          const name = staff.fullName || [staff.firstName, staff.lastName].filter(Boolean).join(' ');
+          return `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-slate-800">${escapeHtml(name)}</p>
+                <p class="text-xs text-slate-500">${escapeHtml(staff.label || staff.unitId)}</p>
+                <span class="inline-flex mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isDisabled ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                  ${isDisabled ? 'Disabled on this browser' : 'Enabled'}
+                </span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-staff-action="toggle"
+                  data-staff-key="${escapeHtml(identityKey)}"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold ${isDisabled ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'bg-amber-50 text-amber-900 hover:bg-amber-100'} transition cursor-pointer"
+                >
+                  ${isDisabled ? 'Enable' : 'Disable'}
+                </button>
+                <button
+                  type="button"
+                  data-staff-action="remove"
+                  data-staff-key="${escapeHtml(identityKey)}"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
     }
 
     function initLoginHandlers() {
@@ -3737,6 +3839,24 @@
           station: resolved.station,
         };
 
+        if (isRegisteredStaffDisabled(staffEntry)) {
+          if (errText) errText.textContent = 'This staff profile is disabled. Please contact the Admin User.';
+          errBox?.classList.remove('hidden');
+          pinInput.value = '';
+          pinInput.focus();
+          safeRenderIcons();
+          return;
+        }
+
+        if (!isRegisteredStaff(staffEntry)) {
+          if (errText) errText.textContent = 'This name and unit are not registered. Please register your staff profile first.';
+          errBox?.classList.remove('hidden');
+          pinInput.value = '';
+          pinInput.focus();
+          safeRenderIcons();
+          return;
+        }
+
         upsertRegisteredStaff(staffEntry);
         renderSavedStaffChips();
         await completeUserSignIn(staffEntry);
@@ -3777,6 +3897,13 @@
           label: resolved.label,
           station: resolved.station,
         };
+
+        if (isRegisteredStaffDisabled(newStaff)) {
+          if (regErrText) regErrText.textContent = 'This staff profile is disabled. Please contact the Admin User.';
+          regErrBox?.classList.remove('hidden');
+          safeRenderIcons();
+          return;
+        }
 
         upsertRegisteredStaff(newStaff);
         renderSavedStaffChips();
@@ -3838,6 +3965,7 @@
       document.getElementById('btn-logout')?.addEventListener('click', () => {
         clearPersistentAuthSession();
         currentAuthUser = null;
+        document.getElementById('btn-manage-staff')?.classList.add('hidden');
         if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
         closeTrackerModal();
         const loginScreen = document.getElementById('login-screen');
@@ -3853,12 +3981,75 @@
       renderSavedStaffChips();
     }
 
+    function initAdminStaffManagement() {
+      const modal = document.getElementById('staff-admin-modal');
+      const listEl = document.getElementById('staff-admin-list');
+      const closeModal = () => modal?.classList.add('hidden');
+
+      document.getElementById('btn-manage-staff')?.addEventListener('click', () => {
+        if (!isCurrentUserAdmin()) {
+          showToast('Only the Admin User can manage registered staff.', 'warning');
+          return;
+        }
+        renderAdminStaffList();
+        modal?.classList.remove('hidden');
+        safeRenderIcons();
+      });
+
+      document.getElementById('btn-close-staff-admin')?.addEventListener('click', closeModal);
+      document.getElementById('staff-admin-backdrop')?.addEventListener('click', closeModal);
+
+      listEl?.addEventListener('click', (event) => {
+        if (!isCurrentUserAdmin()) {
+          showToast('Only the Admin User can manage registered staff.', 'warning');
+          closeModal();
+          return;
+        }
+
+        const target = event.target instanceof Element ? event.target : null;
+        const button = target?.closest('button[data-staff-action]');
+        if (!button) return;
+        const identityKey = button.getAttribute('data-staff-key');
+        const staffList = getRegisteredStaffList();
+        const staffIndex = staffList.findIndex((staff) => getStaffIdentityKey(staff) === identityKey);
+        if (staffIndex < 0) {
+          renderAdminStaffList();
+          return;
+        }
+
+        const staff = staffList[staffIndex];
+        if (button.getAttribute('data-staff-action') === 'toggle') {
+          staff.isDisabled = !staff.isDisabled;
+          saveRegisteredStaffList(staffList);
+          renderSavedStaffChips();
+          renderAdminStaffList();
+          showToast(`${staff.fullName || staff.firstName} ${staff.isDisabled ? 'disabled' : 'enabled'} on this browser.`);
+          return;
+        }
+
+        const staffName = staff.fullName || [staff.firstName, staff.lastName].filter(Boolean).join(' ');
+        if (!window.confirm(`Remove ${staffName} from this browser's saved staff profiles?`)) return;
+        staffList.splice(staffIndex, 1);
+        saveRegisteredStaffList(staffList);
+        renderSavedStaffChips();
+        renderAdminStaffList();
+        showToast(`Removed ${staffName} from this browser.`);
+      });
+    }
+
     // =========================================================================
     // 12. APPLICATION BOOTSTRAP
     // =========================================================================
     document.addEventListener('DOMContentLoaded', async () => {
       try {
         let savedSession = loadPersistentAuthSession();
+        if (savedSession && savedSession.unitId && (savedSession.fullName || savedSession.firstName)) {
+          if (savedSession.unitId !== 'ADMIN' && !isRegisteredStaff(savedSession)) {
+            clearPersistentAuthSession();
+            savedSession = null;
+          }
+        }
+
         if (savedSession && savedSession.unitId && (savedSession.fullName || savedSession.firstName)) {
           if (
             savedSession.unitId === 'ADMIN' &&
@@ -3890,6 +4081,7 @@
         }
 
         initLoginHandlers();
+        initAdminStaffManagement();
 
         if (hasValidSavedSession) {
           // Re-persist session to refresh expiry across browser restarts
