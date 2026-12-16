@@ -34,6 +34,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <!-- Supabase JS Client CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- SheetJS (xlsx) CDN for Native Excel (.xlsx) Export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -181,7 +183,25 @@
     body.qr-readonly-mode #print-modal,
     body.qr-readonly-mode #delete-confirm-modal,
     body.qr-readonly-mode #profile-modal,
-    body.qr-readonly-mode #incoming-alert-popup {
+    body.qr-readonly-mode #incoming-alert-popup,
+    body.qr-readonly-mode #outgoing-readonly-notice,
+    body.qr-readonly-mode #admin-completed-modal,
+    body.qr-readonly-mode #qr-scan-user-bar {
+      display: none !important;
+    }
+
+    /* Focused Single-Document Mode when a logged-in staff member opens a QR scan link */
+    body.qr-scan-mode #login-screen,
+    body.qr-scan-mode header,
+    body.qr-scan-mode main,
+    body.qr-scan-mode footer,
+    body.qr-scan-mode #btn-close-tracker,
+    body.qr-scan-mode #new-doc-modal,
+    body.qr-scan-mode #profile-modal,
+    body.qr-scan-mode #staff-admin-modal,
+    body.qr-scan-mode #admin-completed-modal,
+    body.qr-scan-mode #incoming-alert-popup,
+    body.qr-scan-mode #qr-inline-login-card {
       display: none !important;
     }
   </style>
@@ -398,6 +418,16 @@
             <span>Manage Staff</span>
           </button>
 
+          <button
+            id="btn-admin-completed-reports"
+            type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 border border-emerald-300/30 transition cursor-pointer"
+            title="View Completed Documents &amp; Export to Excel (.xlsx)"
+          >
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>Completed Reports</span>
+          </button>
+
           <!-- New Routing Slip Button -->
           <button
             id="btn-open-new-modal"
@@ -425,10 +455,11 @@
             <button
               id="btn-logout"
               type="button"
-              class="p-1.5 rounded-lg bg-white/10 hover:bg-rose-500/80 text-white transition cursor-pointer"
+              class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/80 text-white text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer"
               title="Sign Out / Switch Staff"
             >
               <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Log Out</span>
             </button>
           </div>
         </div>
@@ -469,7 +500,7 @@
 
     <!-- 1. KPI SUMMARY CARDS -->
     <section aria-label="Document Summary Statistics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
+      <div id="kpi-card-completed" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between cursor-pointer hover:border-emerald-400 transition" title="Click to view completed documents">
         <div>
           <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Documents</p>
           <p id="kpi-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
@@ -480,7 +511,7 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
+      <div id="kpi-card-completed" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between cursor-pointer hover:border-emerald-400 transition" title="Click to view completed documents">
         <div>
           <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Active / In-Transit</p>
           <p id="kpi-active" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
@@ -513,7 +544,7 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
+      <div id="kpi-card-completed" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between cursor-pointer hover:border-emerald-400 transition" title="Click to view completed documents">
         <div>
           <p class="text-[11px] font-semibold uppercase tracking-wider text-[#14532d]">Completed / Filed</p>
           <p id="kpi-completed" class="text-2xl font-extrabold text-[#14532d] mt-1">0</p>
@@ -730,6 +761,19 @@
         </div>
       </div>
 
+      <!-- Focused QR Scan Mode Bar (Logged-In Staff) -->
+      <div id="qr-scan-user-bar" class="hidden bg-emerald-950/95 text-emerald-50 px-5 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs border-t border-white/10 shrink-0">
+        <div class="min-w-0 truncate">
+          <span>Scanned Slip Only &bull; Signed in as </span>
+          <strong id="qr-scan-user-name" class="text-white">Staff</strong>
+          <span class="text-emerald-200"> (<span id="qr-scan-user-unit" class="text-amber-300 font-semibold">Unit</span>)</span>
+        </div>
+        <button id="btn-qr-signout" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-rose-500/80 text-white text-[11px] font-semibold transition cursor-pointer shrink-0">
+          <i data-lucide="log-out" class="w-3 h-3"></i>
+          <span>Sign Out</span>
+        </button>
+      </div>
+
       <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-slate-50/60">
         <div id="tracker-returned-alert" class="hidden rounded-2xl p-4 border-2 border-rose-300 bg-rose-50 shadow-xs space-y-2"></div>
         <div id="tracker-location-banner" class="rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"></div>
@@ -790,8 +834,57 @@
                 <span>Return / Ibalik (May Mali)</span>
               </button>
             </div>
-            <span id="route-mode-hint" class="text-[11px] font-medium text-slate-500">Log next movement</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button
+                id="btn-toggle-edit-doc"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition cursor-pointer"
+              >
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                <span>Edit Details</span>
+              </button>
+              <span id="route-mode-hint" class="text-[11px] font-medium text-slate-500">Log next movement</span>
+            </div>
           </div>
+
+          <!-- Collapsible Edit Subject / Priority Form -->
+          <form id="edit-doc-details-form" class="hidden rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                <i data-lucide="pencil" class="w-3.5 h-3.5 text-amber-700"></i>
+                <span>Edit Scanned Slip Details</span>
+              </span>
+            </div>
+            <div>
+              <label for="edit-doc-subject" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Subject / Document Description <span class="text-red-500">*</span>
+              </label>
+              <input id="edit-doc-subject" type="text" required
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600" />
+            </div>
+            <div>
+              <label for="edit-doc-priority" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Priority / ARTA Turnaround Tier
+              </label>
+              <select id="edit-doc-priority"
+                class="w-full sm:w-auto px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600">
+                <option value="REGULAR">Regular (72 hrs / 3 Days)</option>
+                <option value="PRIORITY">Priority (24 hrs)</option>
+                <option value="URGENT">Urgent (4 hrs)</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-end gap-2">
+              <button id="btn-cancel-edit-doc" type="button"
+                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition cursor-pointer">
+                Cancel
+              </button>
+              <button id="btn-save-doc-details" type="submit"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#14532d] hover:bg-[#15803d] text-white text-xs font-bold transition cursor-pointer">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                <span>Save Changes</span>
+              </button>
+            </div>
+          </form>
 
           <form id="route-document-form" class="space-y-4">
             <div id="return-extra-fields" class="hidden bg-rose-50/80 border border-rose-200 rounded-xl p-4 space-y-3">
@@ -949,6 +1042,68 @@
             <i data-lucide="unlock" class="w-3.5 h-3.5"></i>
             <span>Reopen for Further Routing</span>
           </button>
+        </div>
+
+        <!-- Outgoing / View-Only Notice (when document is currently held by another unit) -->
+        <div id="outgoing-readonly-notice" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-5 text-center space-y-2">
+          <div class="w-10 h-10 rounded-full bg-slate-200/80 text-slate-700 flex items-center justify-center mx-auto">
+            <i data-lucide="eye" class="w-5 h-5"></i>
+          </div>
+          <h4 class="text-sm font-bold text-slate-800">Sent / View-Only Mode</h4>
+          <p class="text-xs text-slate-600 max-w-md mx-auto">
+            This document is currently at <strong id="outgoing-readonly-unit" class="text-slate-900">another unit</strong>. Only the receiving unit or Admin can log the next routing movement. You can still view its roadmap and print the slip.
+          </p>
+        </div>
+
+        <!-- Inline Staff Sign-In Card (shown on QR Scan link when not yet logged in) -->
+        <div id="qr-inline-login-card" class="hidden bg-white rounded-2xl border-2 border-emerald-200 p-5 shadow-sm space-y-4">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-[#14532d] flex items-center justify-center shrink-0">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h4 class="text-sm font-bold text-slate-900">Staff Sign In to Edit or Forward This Slip</h4>
+              <p class="text-xs text-slate-600 mt-0.5">
+                Mag-sign in sa iyong account para ma-edit o ma-forward ang na-scan na dokumento lang. Hindi lalabas ang ibang documents.
+              </p>
+            </div>
+          </div>
+
+          <form id="qr-inline-login-form" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="qr-login-name" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Registered Full Name <span class="text-red-500">*</span>
+                </label>
+                <input id="qr-login-name" type="text" autocomplete="name" required placeholder="e.g., Juan Dela Cruz"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600" />
+              </div>
+              <div>
+                <label for="qr-login-pin" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  4-Digit Unit PIN <span class="text-red-500">*</span>
+                </label>
+                <div class="relative">
+                  <input id="qr-login-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" minlength="4" maxlength="4" required placeholder="••••"
+                    class="w-full px-3 py-2 pr-10 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600" />
+                  <button id="btn-toggle-qr-pin" type="button" aria-label="Show PIN"
+                    class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition cursor-pointer">
+                    <i data-lucide="eye" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="qr-login-error-msg" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700 flex items-center gap-2">
+              <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+              <span id="qr-login-error-text">Unable to sign in.</span>
+            </div>
+
+            <button id="qr-login-submit-btn" type="submit"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+              <i data-lucide="log-in" class="w-4 h-4"></i>
+              <span id="qr-login-submit-label">Sign In to Edit / Forward</span>
+            </button>
+          </form>
         </div>
 
         <!-- Public View-Only Footer Notice -->
@@ -1311,7 +1466,7 @@
       <div class="bg-[#14532d] text-white px-5 py-4 flex items-center justify-between shrink-0">
         <div>
           <h2 class="text-base font-bold">Manage Staff Accounts</h2>
-          <p class="text-[11px] text-emerald-100 mt-0.5">Assign units, approve access, disable, or remove profiles.</p>
+          <p class="text-[11px] text-emerald-100 mt-0.5">Set 4-digit unit PINs and disable or remove staff accounts.</p>
         </div>
         <button id="btn-close-staff-admin" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" title="Close">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -1341,6 +1496,115 @@
           <button type="submit" class="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-700 text-white hover:bg-emerald-800">Set PIN</button>
         </form>
         <div id="staff-admin-list" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN COMPLETED DOCUMENTS & EXCEL EXPORT MODAL ==================== -->
+  <div id="admin-completed-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
+    <div id="admin-completed-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="bg-[#14532d] text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-base font-bold flex items-center gap-2">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-amber-300"></i>
+            <span>Completed Documents Report</span>
+          </h2>
+          <p class="text-[11px] text-emerald-100 mt-0.5">Admin-only completed &amp; filed routing slips with native Excel (.xlsx) export.</p>
+        </div>
+        <button id="btn-close-admin-completed" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" title="Close">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Total Completed</p>
+            <p id="completed-report-count" class="text-2xl font-extrabold text-[#14532d] mt-0.5">0</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Avg. Turnaround</p>
+            <p id="completed-report-avg-time" class="text-2xl font-extrabold text-slate-800 mt-0.5">—</p>
+          </div>
+          <div class="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Units Represented</p>
+            <p id="completed-report-units" class="text-2xl font-extrabold text-amber-900 mt-0.5">0</p>
+          </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_auto_auto_auto] gap-2.5 items-end rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <div>
+            <label for="completed-report-search" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Search</label>
+            <input id="completed-report-search" type="text" placeholder="Search Ref No., Subject, or Staff..."
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600" />
+          </div>
+          <div>
+            <label for="completed-report-unit" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Unit / Province</label>
+            <select id="completed-report-unit"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600">
+              <option value="ALL">All Units / Provinces</option>
+            </select>
+          </div>
+          <div>
+            <label for="completed-report-from" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Completed From</label>
+            <input id="completed-report-from" type="date"
+              class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600" />
+          </div>
+          <div>
+            <label for="completed-report-to" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Completed To</label>
+            <input id="completed-report-to" type="date"
+              class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600" />
+          </div>
+          <button id="btn-completed-clear-filters" type="button"
+            class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition cursor-pointer whitespace-nowrap">
+            Clear
+          </button>
+        </div>
+
+        <!-- Table -->
+        <div class="rounded-xl border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-2.5 px-3.5">Ref No. &amp; Priority</th>
+                  <th class="py-2.5 px-3.5">Subject</th>
+                  <th class="py-2.5 px-3.5">Route (Origin &rarr; Final)</th>
+                  <th class="py-2.5 px-3.5">Completed By</th>
+                  <th class="py-2.5 px-3.5">Date Completed</th>
+                  <th class="py-2.5 px-3.5">Turnaround</th>
+                  <th class="py-2.5 px-3.5 text-right">View</th>
+                </tr>
+              </thead>
+              <tbody id="completed-report-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+            </table>
+          </div>
+          <div id="completed-report-empty" class="hidden py-10 px-4 text-center text-xs text-slate-500">
+            No completed documents match the selected filters.
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+        <span id="completed-report-footer-count" class="text-xs font-semibold text-slate-600">0 completed document(s) ready to export</span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btn-export-completed-csv" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition cursor-pointer">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Export CSV</span>
+          </button>
+          <button id="btn-export-completed-xlsx" type="button"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-xs transition cursor-pointer">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+            <span>Export Excel (.xlsx)</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -1422,6 +1686,7 @@
     let customBgDataUrl = null;
     let routeFormMode = 'forward'; // 'forward' | 'return'
     let isPublicTrackMode = false;
+    let isFocusedQrScanMode = false;
     let autoSyncIntervalId = null;
     let autoSyncVisibilityHandler = null;
     let routingDocumentsChannel = null;
@@ -1432,6 +1697,7 @@
     let supabaseClient = null;
     let isCloudConnected = false;
     let myUnitStation = 'ALL';
+    let selectedStaffScope = 'ALL'; // 'ALL' | 'INBOX' | 'SENT'
     let knownLatestTimestamps = new Map();
     let incomingAlertDocId = null;
     let selectedAuditStationIndex = null;
@@ -1465,6 +1731,28 @@
       } catch (err) {
         // Ignore storage restrictions
       }
+    }
+
+    const PROFILE_CACHE_KEY = 'pca_r10_cached_profile_v1';
+
+    function saveCachedProfile(staffId, profile) {
+      if (!staffId || !profile) return;
+      safeStorageSet(`${PROFILE_CACHE_KEY}:${staffId}`, JSON.stringify(profile));
+    }
+
+    function loadCachedProfile(staffId) {
+      if (!staffId) return null;
+      try {
+        const raw = safeStorageGet(`${PROFILE_CACHE_KEY}:${staffId}`);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function clearCachedProfile(staffId) {
+      if (!staffId) return;
+      safeStorageRemove(`${PROFILE_CACHE_KEY}:${staffId}`);
     }
 
     function clearCachedDocumentsForStaff(staffId) {
@@ -1506,6 +1794,7 @@
       activePrintDocId = null;
       searchQuery = '';
       selectedUnitFilter = 'ALL';
+      selectedStaffScope = 'ALL';
       selectedStatusFilter = 'ALL';
       customBgDataUrl = null;
       currentAuthUser = null;
@@ -1818,6 +2107,8 @@
         if (window.supabase && typeof window.supabase.createClient === 'function') {
           supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
             auth: {
+              storage: window.localStorage,
+              storageKey: 'pca-r10-auth-session',
               persistSession: true,
               autoRefreshToken: true,
               detectSessionInUrl: true,
@@ -1825,7 +2116,9 @@
           });
           supabaseClient.auth.onAuthStateChange((event) => {
             if (event !== 'SIGNED_OUT') return;
-            clearCachedDocumentsForStaff(currentAuthUser?.staffId);
+            const prevStaffId = currentAuthUser?.staffId;
+            clearCachedDocumentsForStaff(prevStaffId);
+            clearCachedProfile(prevStaffId);
             if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
             autoSyncIntervalId = null;
             if (autoSyncVisibilityHandler) {
@@ -1833,7 +2126,7 @@
               autoSyncVisibilityHandler = null;
             }
             clearSessionSensitiveState();
-            if (!isPublicTrackMode) {
+            if (!isPublicTrackMode && !isFocusedQrScanMode) {
               document.getElementById('login-screen')?.classList.remove('hidden');
               renderDashboard();
             }
@@ -1950,6 +2243,10 @@
         await handleDeepLinkTrack();
         return true;
       }
+      if (isFocusedQrScanMode) {
+        await loadFocusedScannedDocument(getTrackRefFromUrl());
+        return true;
+      }
 
       if (!isCurrentUserAdmin() && !currentAuthUser?.unitId) {
         updateCloudStatusUI(false);
@@ -1964,11 +2261,7 @@
       const requestController = new AbortController();
       const timeoutId = setTimeout(() => requestController.abort(), 10000);
       try {
-        let query = client.from(SUPABASE_TABLE).select('*');
-        if (!isCurrentUserAdmin()) {
-          query = query.eq('current_unit', normalizeUnitId(currentAuthUser.unitId));
-        }
-        query = query.abortSignal(requestController.signal);
+        const query = client.from(SUPABASE_TABLE).select('*').abortSignal(requestController.signal);
         const { data, error } = await query.order('updated_at', { ascending: false });
 
         if (error) throw error;
@@ -2033,10 +2326,7 @@
           return data ? mapRowToDoc(data) : null;
         }
 
-        let query = client.from(SUPABASE_TABLE).select('*').ilike('ref_no', refNo.trim());
-        if (restrictToCurrentUnit && !isCurrentUserAdmin()) {
-          query = query.eq('current_unit', normalizeUnitId(currentAuthUser.unitId));
-        }
+        const query = client.from(SUPABASE_TABLE).select('*').ilike('ref_no', refNo.trim());
         const { data, error } = await query.limit(1);
 
         if (error) throw error;
@@ -2169,10 +2459,42 @@
 
     function activatePublicTrackMode() {
       isPublicTrackMode = true;
+      isFocusedQrScanMode = false;
+      document.body.classList.remove('qr-scan-mode');
       document.body.classList.add('qr-readonly-mode');
       document.getElementById('login-screen')?.classList.add('hidden');
+      document.getElementById('qr-scan-user-bar')?.classList.add('hidden');
       document.getElementById('public-readonly-badge')?.classList.remove('hidden');
       document.getElementById('public-readonly-footer')?.classList.remove('hidden');
+      document.getElementById('btn-refresh-track')?.classList.remove('hidden');
+      document.getElementById('qr-inline-login-card')?.classList.remove('hidden');
+
+      const panel = document.getElementById('tracker-panel');
+      if (panel) {
+        panel.className = 'relative mx-auto my-0 sm:my-6 max-w-3xl w-full min-h-screen sm:min-h-0 sm:rounded-2xl bg-white shadow-2xl flex flex-col overflow-hidden';
+      }
+      const modal = document.getElementById('tracker-modal');
+      if (modal) {
+        modal.className = 'min-h-screen bg-slate-100 flex flex-col justify-start';
+        modal.classList.remove('hidden');
+      }
+    }
+
+    function activateFocusedQrScanMode(session) {
+      isPublicTrackMode = false;
+      isFocusedQrScanMode = true;
+      document.body.classList.remove('qr-readonly-mode');
+      document.body.classList.add('qr-scan-mode');
+      document.getElementById('login-screen')?.classList.add('hidden');
+      document.getElementById('public-readonly-badge')?.classList.add('hidden');
+      document.getElementById('public-readonly-footer')?.classList.add('hidden');
+      document.getElementById('qr-inline-login-card')?.classList.add('hidden');
+
+      const scanUserName = document.getElementById('qr-scan-user-name');
+      const scanUserUnit = document.getElementById('qr-scan-user-unit');
+      if (scanUserName) scanUserName.textContent = session.fullName;
+      if (scanUserUnit) scanUserUnit.textContent = session.label;
+      document.getElementById('qr-scan-user-bar')?.classList.remove('hidden');
       document.getElementById('btn-refresh-track')?.classList.remove('hidden');
 
       const panel = document.getElementById('tracker-panel');
@@ -2184,6 +2506,45 @@
         modal.className = 'min-h-screen bg-slate-100 flex flex-col justify-start';
         modal.classList.remove('hidden');
       }
+    }
+
+    async function loadFocusedScannedDocument(trackRef) {
+      if (!trackRef) return;
+      const liveDoc = await fetchSingleDocByRefFromSupabase(trackRef);
+      if (liveDoc) {
+        documents = [liveDoc];
+        document.getElementById('public-not-found-view')?.classList.add('hidden');
+        openTrackerModal(liveDoc.id);
+        return;
+      }
+
+      const client = initSupabaseClient();
+      if (client) {
+        try {
+          const { data, error } = await client.rpc('public_track_routing_document', {
+            p_ref_no: trackRef.trim(),
+          });
+          if (!error && data) {
+            const publicDoc = mapRowToDoc(data);
+            publicDoc._sanitizedPublicOnly = true;
+            documents = [publicDoc];
+            document.getElementById('public-not-found-view')?.classList.add('hidden');
+            openTrackerModal(publicDoc.id);
+            return;
+          }
+        } catch {
+          // Fall through to not-found view.
+        }
+      }
+
+      document.getElementById('tracker-modal')?.classList.add('hidden');
+      const nfView = document.getElementById('public-not-found-view');
+      const nfMsg = document.getElementById('public-not-found-msg');
+      if (nfMsg) {
+        nfMsg.textContent = `Reference Control No. "${trackRef}" was not found in the PCA Region X registry. Please check the QR code or contact the Records Unit.`;
+      }
+      nfView?.classList.remove('hidden');
+      safeRenderIcons();
     }
 
     async function handleDeepLinkTrack() {
@@ -2304,6 +2665,8 @@
       if (newActEl) newActEl.innerHTML = actionHtml;
       if (routeActEl) routeActEl.innerHTML = actionHtml;
 
+      populateCompletedReportUnitFilter();
+
       // Saved My Unit Station for Incoming Alerts
       const savedStation = safeStorageGet(MY_UNIT_KEY);
       if (savedStation) {
@@ -2320,19 +2683,48 @@
       );
     }
 
+    function isUnitInvolvedInDocument(doc, unitId) {
+      if (!doc || !unitId) return false;
+      const target = normalizeUnitId(unitId);
+      if (normalizeUnitId(doc.currentUnit) === target) return true;
+      return (
+        Array.isArray(doc.history) &&
+        doc.history.some(
+          (entry) =>
+            normalizeUnitId(entry?.fromUnit) === target ||
+            normalizeUnitId(entry?.toUnit) === target
+        )
+      );
+    }
+
+    function isDocumentOutgoingForCurrentUser(doc) {
+      return Boolean(
+        !isCurrentUserAdmin() &&
+          currentAuthUser?.unitId &&
+          !isDocumentAtCurrentUserUnit(doc) &&
+          isUnitInvolvedInDocument(doc, currentAuthUser.unitId)
+      );
+    }
+
     function canCurrentUserViewDocument(doc) {
       if (!doc) return false;
+      if (isFocusedQrScanMode) {
+        const trackRef = getTrackRefFromUrl().toLowerCase();
+        return Boolean(trackRef && (doc.refNo?.toLowerCase() === trackRef || doc.id === trackRef));
+      }
       if (isCurrentUserAdmin()) return true;
       if (isPublicTrackMode) {
         const trackRef = getTrackRefFromUrl().toLowerCase();
         return Boolean(trackRef && (doc.refNo?.toLowerCase() === trackRef || doc.id === trackRef));
       }
-      return isDocumentAtCurrentUserUnit(doc);
+      return isUnitInvolvedInDocument(doc, currentAuthUser?.unitId);
     }
 
     function canCurrentUserEditDocument(doc) {
       return Boolean(
-        !isPublicTrackMode && (isCurrentUserAdmin() || isDocumentAtCurrentUserUnit(doc))
+        !isPublicTrackMode &&
+          !doc?._sanitizedPublicOnly &&
+          (isCurrentUserAdmin() || isDocumentAtCurrentUserUnit(doc))
       );
     }
 
@@ -2345,7 +2737,14 @@
         const normalizedCurr = normalizeUnitId(doc.currentUnit);
         const arta = getDocArtaStatus(doc);
 
-        if (selectedUnitFilter !== 'ALL' && normalizedCurr !== selectedUnitFilter) {
+        if (!isCurrentUserAdmin()) {
+          if (selectedStaffScope === 'INBOX' && !isDocumentAtCurrentUserUnit(doc)) {
+            return false;
+          }
+          if (selectedStaffScope === 'SENT' && !isDocumentOutgoingForCurrentUser(doc)) {
+            return false;
+          }
+        } else if (selectedUnitFilter !== 'ALL' && normalizedCurr !== selectedUnitFilter) {
           return false;
         }
 
@@ -2409,13 +2808,43 @@
           return;
         }
         const unitInfo = getUnitInfo(currentAuthUser.unitId);
-        const activeTotal = visibleDocs.filter((d) => d.status !== 'COMPLETED').length;
-        container.innerHTML = `
-          <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border bg-[#14532d] text-white border-[#14532d]">
-            <span>My Unit: ${escapeHtml(unitInfo.name)}</span>
-            <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20 text-white">${activeTotal}</span>
-          </span>
-        `;
+        const allCount = visibleDocs.length;
+        const inboxCount = visibleDocs.filter((d) => isDocumentAtCurrentUserUnit(d)).length;
+        const sentCount = visibleDocs.filter((d) => isDocumentOutgoingForCurrentUser(d)).length;
+        const scopes = [
+          { key: 'ALL', label: `All (${unitInfo.short})`, count: allCount },
+          { key: 'INBOX', label: 'Inbox / Incoming', count: inboxCount },
+          { key: 'SENT', label: 'Sent / Outgoing', count: sentCount },
+        ];
+        container.innerHTML = scopes
+          .map((scope) => {
+            const isSelected = selectedStaffScope === scope.key;
+            const btnClass = isSelected
+              ? 'bg-[#14532d] text-white border-[#14532d] shadow-xs'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50/60 hover:border-emerald-300';
+            const badgeClass = isSelected
+              ? 'bg-amber-400 text-slate-950'
+              : scope.count > 0
+              ? 'bg-emerald-100 text-[#14532d]'
+              : 'bg-slate-100 text-slate-500';
+            return `
+              <button
+                type="button"
+                data-staff-scope="${scope.key}"
+                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${btnClass}"
+              >
+                <span>${escapeHtml(scope.label)}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}">${scope.count}</span>
+              </button>
+            `;
+          })
+          .join('');
+        container.querySelectorAll('[data-staff-scope]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedStaffScope = btn.getAttribute('data-staff-scope') || 'ALL';
+            renderDashboard();
+          });
+        });
         return;
       }
 
@@ -2505,6 +2934,16 @@
           const arta = getDocArtaStatus(doc);
           const lastEntry = doc.history && doc.history.length ? doc.history[doc.history.length - 1] : null;
           const lastAction = lastEntry ? getActionText(lastEntry.actionNo) : '—';
+          const isOutgoing = isDocumentOutgoingForCurrentUser(doc);
+          const staffLocationBadge = !isCurrentUserAdmin()
+            ? isOutgoing
+              ? `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">Sent &bull; View-Only</span>`
+              : `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">In Your Unit</span>`
+            : '';
+          const actionBtnClass = isOutgoing
+            ? 'bg-slate-100 text-slate-700 group-hover:bg-slate-800 group-hover:text-white'
+            : 'bg-emerald-50 text-[#14532d] group-hover:bg-[#14532d] group-hover:text-white';
+          const actionBtnLabel = isOutgoing ? 'View / Track' : 'Track / Route';
 
           return `
             <tr data-doc-id="${escapeHtml(doc.id)}" class="hover:bg-emerald-50/40 transition cursor-pointer group">
@@ -2521,6 +2960,7 @@
                   <i data-lucide="map-pin" class="w-3 h-3 text-emerald-700"></i>
                   <span>${escapeHtml(unitInfo.name)}</span>
                 </span>
+                ${staffLocationBadge ? `<div>${staffLocationBadge}</div>` : ''}
               </td>
               <td class="py-3.5 px-4 whitespace-nowrap">
                 <div class="text-xs font-semibold text-slate-700">${escapeHtml(arta.elapsedText)}</div>
@@ -2534,8 +2974,8 @@
               <td class="py-3.5 px-4 text-xs text-slate-600 max-w-[180px] truncate">${escapeHtml(lastAction)}</td>
               <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-500">${escapeHtml(formatDisplayDateTime(doc.updatedAt))}</td>
               <td class="py-3.5 px-5 whitespace-nowrap text-right">
-                <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-[#14532d] group-hover:bg-[#14532d] group-hover:text-white transition">
-                  <span>Track / Route</span>
+                <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition ${actionBtnClass}">
+                  <span>${actionBtnLabel}</span>
                   <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
                 </span>
               </td>
@@ -2548,11 +2988,20 @@
         .map((doc) => {
           const unitInfo = getUnitInfo(doc.currentUnit);
           const arta = getDocArtaStatus(doc);
+          const isOutgoing = isDocumentOutgoingForCurrentUser(doc);
+          const mobileScopeBadge = !isCurrentUserAdmin()
+            ? isOutgoing
+              ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">Sent &bull; View-Only</span>`
+              : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">In Your Unit</span>`
+            : '';
           return `
             <div data-doc-id="${escapeHtml(doc.id)}" class="p-4 hover:bg-emerald-50/40 transition cursor-pointer space-y-2.5">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <span class="font-mono text-xs font-bold text-[#14532d] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">${escapeHtml(doc.refNo)}</span>
-                ${getStatusBadgeHtml(doc.status)}
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${mobileScopeBadge}
+                  ${getStatusBadgeHtml(doc.status)}
+                </div>
               </div>
               <p class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(doc.subject)}</p>
               <div class="flex items-center justify-between text-xs text-slate-600 flex-wrap gap-2">
@@ -2895,7 +3344,7 @@
           closeTrackerModal();
         }
         if (!isPublicTrackMode) {
-          showToast('This routing slip is not currently assigned to your unit.', 'warning');
+          showToast('This routing slip is not accessible to your unit.', 'warning');
         }
         return;
       }
@@ -2908,7 +3357,22 @@
       const isReturned = doc.status === 'RETURNED';
       const routeContainer = document.getElementById('route-form-container');
       const completedNotice = document.getElementById('completed-notice');
+      const outgoingNotice = document.getElementById('outgoing-readonly-notice');
+      const reopenBtn = document.getElementById('btn-reopen-doc');
       const deleteBtn = document.getElementById('btn-delete-doc');
+      const toggleEditBtn = document.getElementById('btn-toggle-edit-doc');
+      const editDetailsForm = document.getElementById('edit-doc-details-form');
+      const printBtn = document.getElementById('btn-open-print');
+      const canEditDoc = canCurrentUserEditDocument(doc);
+
+      outgoingNotice?.classList.add('hidden');
+      editDetailsForm?.classList.add('hidden');
+      if (printBtn) {
+        printBtn.classList.toggle('hidden', Boolean(doc._sanitizedPublicOnly));
+      }
+      if (toggleEditBtn) {
+        toggleEditBtn.classList.toggle('hidden', !canEditDoc || isCompleted);
+      }
 
       // Show Delete button ONLY if logged-in user is Admin User
       if (deleteBtn) {
@@ -2923,6 +3387,13 @@
         if (isCompleted) {
           routeContainer.classList.add('hidden');
           completedNotice.classList.remove('hidden');
+          reopenBtn?.classList.toggle('hidden', !canEditDoc);
+        } else if (!canEditDoc) {
+          routeContainer.classList.add('hidden');
+          completedNotice.classList.add('hidden');
+          const outgoingUnitEl = document.getElementById('outgoing-readonly-unit');
+          if (outgoingUnitEl) outgoingUnitEl.textContent = getUnitInfo(doc.currentUnit).fullName;
+          outgoingNotice?.classList.remove('hidden');
         } else {
           routeContainer.classList.remove('hidden');
           completedNotice.classList.add('hidden');
@@ -2950,7 +3421,7 @@
     }
 
     function closeTrackerModal() {
-      if (isPublicTrackMode) return;
+      if (isPublicTrackMode || isFocusedQrScanMode) return;
       activeTrackerDocId = null;
       document.getElementById('tracker-modal').classList.add('hidden');
     }
@@ -3052,23 +3523,19 @@
         <div class="relative z-10 flex flex-col justify-between h-full text-black select-none">
 
           <!-- TOP OFFICIAL HEADER + SPACE FOR LETTERHEAD LOGOS + UNIQUE QR CODE -->
-          <div class="flex items-start justify-between gap-2 pb-1 border-b border-[#14532d]/80">
-            <!-- Left Spacer so Bagong Pilipinas, DA & PCA logos on the background image show cleanly -->
-            <div class="flex items-center gap-2 min-w-0">
-              <div class="w-[168px] h-[54px] shrink-0"></div>
-
-              <div class="leading-[1.15]">
-                <p class="text-[6.8px] font-semibold uppercase tracking-wide text-slate-800">REPUBLIC OF THE PHILIPPINES</p>
-                <p class="text-[7.3px] font-bold uppercase tracking-wide text-[#14532d]">DEPARTMENT OF AGRICULTURE</p>
-                <p class="text-[9.2px] font-black uppercase tracking-tight text-[#14532d]">PHILIPPINE COCONUT AUTHORITY</p>
-                <p class="text-[7.3px] font-bold text-slate-900">Region X - Northern Mindanao</p>
-                <p class="text-[6.6px] text-slate-700">Zone 3, Poblacion, El Salvador City, Misamis Oriental, 9017</p>
-                <p class="text-[6.6px] text-slate-700">Tel. No.: (088) 851-9668 | Email Address: pca_regionx@pca.gov.ph</p>
-              </div>
+          <div class="relative flex items-center justify-center min-h-[86px] pb-1 border-b border-[#14532d]/80">
+            <!-- Centered letterhead text cleared from left logos and right QR code -->
+            <div class="w-full text-center leading-[1.18] px-[195px]">
+              <p class="text-[6.8px] font-semibold uppercase tracking-wide text-slate-800">REPUBLIC OF THE PHILIPPINES</p>
+              <p class="text-[7.3px] font-bold uppercase tracking-wide text-[#14532d]">DEPARTMENT OF AGRICULTURE</p>
+              <p class="text-[9.2px] font-black uppercase tracking-tight text-[#14532d]">PHILIPPINE COCONUT AUTHORITY</p>
+              <p class="text-[7.3px] font-bold text-slate-900">Region X - Northern Mindanao</p>
+              <p class="text-[6.6px] text-slate-700">Zone 3, Poblacion, El Salvador City, Misamis Oriental, 9017</p>
+              <p class="text-[6.6px] text-slate-700">Tel. No.: (088) 851-9668 | Email Address: pca_regionx@pca.gov.ph</p>
             </div>
 
             <!-- Right: Unique Document QR Code -->
-            <div class="flex flex-col items-center bg-white/95 p-0.5 rounded border border-black shrink-0">
+            <div class="absolute right-0 top-0 flex flex-col items-center bg-white/95 p-0.5 rounded border border-black shrink-0">
               <div id="${escapeHtml(qrElementId)}" class="slip-qr-box w-[72px] h-[72px] flex items-center justify-center"></div>
               <span class="text-[5.8px] font-extrabold tracking-tight text-slate-900 mt-0.5">SCAN TO TRACK</span>
             </div>
@@ -3289,6 +3756,296 @@
     }
 
     // =========================================================================
+    // 9B. ADMIN COMPLETED DOCUMENTS REPORT & EXCEL (.XLSX) EXPORT
+    // =========================================================================
+    function populateCompletedReportUnitFilter() {
+      const unitSelect = document.getElementById('completed-report-unit');
+      if (!unitSelect) return;
+      unitSelect.innerHTML = `
+        <option value="ALL">All Units / Provinces</option>
+        <optgroup label="PCA Region X Units">
+          ${UNITS.map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.fullName)}</option>`).join('')}
+        </optgroup>
+        <optgroup label="Provincial / Satellite Offices">
+          ${PROVINCIAL_OFFICES.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.fullName)}</option>`).join('')}
+        </optgroup>
+      `;
+    }
+
+    function toLocalDateKey(isoStr) {
+      const d = new Date(isoStr || '');
+      if (isNaN(d.getTime())) return '';
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getCompletedTurnaroundMs(doc) {
+      const history = Array.isArray(doc?.history) ? doc.history : [];
+      const firstTs = history[0]?.timestamp || doc?.createdAt;
+      const lastTs = doc?.updatedAt || history[history.length - 1]?.timestamp || firstTs;
+      const startMs = new Date(firstTs || Date.now()).getTime();
+      const endMs = new Date(lastTs || Date.now()).getTime();
+      if (isNaN(startMs) || isNaN(endMs)) return 0;
+      return Math.max(0, endMs - startMs);
+    }
+
+    function getCompletedReportRows() {
+      const search = (document.getElementById('completed-report-search')?.value || '').trim().toLowerCase();
+      const unitFilter = document.getElementById('completed-report-unit')?.value || 'ALL';
+      const fromDate = document.getElementById('completed-report-from')?.value || '';
+      const toDate = document.getElementById('completed-report-to')?.value || '';
+
+      return documents
+        .filter((doc) => doc.status === 'COMPLETED')
+        .filter((doc) => {
+          if (unitFilter !== 'ALL' && !isUnitInvolvedInDocument(doc, unitFilter)) {
+            return false;
+          }
+          const completedKey = toLocalDateKey(doc.updatedAt || doc.createdAt);
+          if (fromDate && (!completedKey || completedKey < fromDate)) return false;
+          if (toDate && (!completedKey || completedKey > toDate)) return false;
+
+          if (search) {
+            const history = Array.isArray(doc.history) ? doc.history : [];
+            const inRef = (doc.refNo || '').toLowerCase().includes(search);
+            const inSubj = (doc.subject || '').toLowerCase().includes(search);
+            const inHistory = history.some(
+              (h) =>
+                (h.sender || '').toLowerCase().includes(search) ||
+                (h.recipient || '').toLowerCase().includes(search) ||
+                (h.remarks || '').toLowerCase().includes(search)
+            );
+            if (!inRef && !inSubj && !inHistory) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime());
+    }
+
+    function buildCompletedExportRecords(list) {
+      return list.map((doc) => {
+        const arta = getDocArtaStatus(doc);
+        const history = Array.isArray(doc.history) ? doc.history : [];
+        const originUnit = history[0] ? getUnitInfo(history[0].fromUnit).name : '—';
+        const finalUnit = getUnitInfo(doc.currentUnit).name;
+        const lastEntry = history[history.length - 1] || null;
+        const completedBy = lastEntry?.sender || lastEntry?.recipient || 'Staff';
+        const turnaroundMs = getCompletedTurnaroundMs(doc);
+        const turnaroundHours = Number((turnaroundMs / (1000 * 60 * 60)).toFixed(2));
+        const trail = history
+          .map(
+            (h, idx) =>
+              `#${idx + 1} [${formatDisplayDateTime(h.timestamp)}] ${getUnitInfo(h.fromUnit).name} -> ${getUnitInfo(h.toUnit).name} (${getActionText(h.actionNo)}) by ${h.sender || 'Staff'}${h.remarks ? ' | Remarks: ' + h.remarks : ''}`
+          )
+          .join(' ; ');
+
+        return {
+          'Reference Control No.': doc.refNo,
+          'Priority / ARTA Tier': arta.priorityLabel,
+          Subject: doc.subject,
+          'Originating Unit / Province': originUnit,
+          'Final / Completing Unit': finalUnit,
+          'Completed By': completedBy,
+          'Date Created': formatDisplayDateTime(doc.createdAt),
+          'Date Completed': formatDisplayDateTime(doc.updatedAt),
+          'Total Turnaround Time': formatDurationHuman(turnaroundMs),
+          'Turnaround (Hours)': turnaroundHours,
+          'Total Steps': history.length,
+          'Complete Routing Audit Trail': trail,
+        };
+      });
+    }
+
+    function csvEscapeSafe(val) {
+      const raw = String(val ?? '');
+      const guarded = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+      return `"${guarded.replace(/"/g, '""')}"`;
+    }
+
+    function exportCompletedToCsv(isFallback = false) {
+      if (!isCurrentUserAdmin()) {
+        showToast('Only the System Admin can export completed document reports.', 'warning');
+        return;
+      }
+      const list = getCompletedReportRows();
+      if (list.length === 0) {
+        showToast('No completed documents to export.', 'warning');
+        return;
+      }
+      const records = buildCompletedExportRecords(list);
+      const headers = Object.keys(records[0]);
+      const rows = records.map((rec) => headers.map((h) => csvEscapeSafe(rec[h])).join(','));
+      const csvContent = '\uFEFF' + [headers.map(csvEscapeSafe).join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `PCA-R10-Completed-Documents-${getCurrentDateInput()}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(
+        isFallback
+          ? `Excel library unavailable offline — exported ${list.length} completed document(s) as CSV instead.`
+          : `Exported ${list.length} completed document(s) to CSV!`
+      );
+    }
+
+    function exportCompletedToExcel() {
+      if (!isCurrentUserAdmin()) {
+        showToast('Only the System Admin can export completed document reports.', 'warning');
+        return;
+      }
+      const list = getCompletedReportRows();
+      if (list.length === 0) {
+        showToast('No completed documents to export.', 'warning');
+        return;
+      }
+      if (!window.XLSX || !window.XLSX.utils) {
+        exportCompletedToCsv(true);
+        return;
+      }
+
+      const records = buildCompletedExportRecords(list);
+      const wb = window.XLSX.utils.book_new();
+      const wsDocs = window.XLSX.utils.json_to_sheet(records);
+      wsDocs['!cols'] = [
+        { wch: 20 },
+        { wch: 18 },
+        { wch: 38 },
+        { wch: 24 },
+        { wch: 24 },
+        { wch: 22 },
+        { wch: 22 },
+        { wch: 22 },
+        { wch: 18 },
+        { wch: 16 },
+        { wch: 12 },
+        { wch: 65 },
+      ];
+      window.XLSX.utils.book_append_sheet(wb, wsDocs, 'Completed Documents');
+
+      const summaryMap = new Map();
+      list.forEach((doc) => {
+        const unitName = getUnitInfo(doc.currentUnit).name;
+        const entry = summaryMap.get(unitName) || {
+          unit: unitName,
+          count: 0,
+          totalHours: 0,
+          regular: 0,
+          priority: 0,
+          urgent: 0,
+        };
+        const tier = getDocPriority(doc);
+        entry.count += 1;
+        entry.totalHours += getCompletedTurnaroundMs(doc) / (1000 * 60 * 60);
+        if (tier === 'URGENT') entry.urgent += 1;
+        else if (tier === 'PRIORITY') entry.priority += 1;
+        else entry.regular += 1;
+        summaryMap.set(unitName, entry);
+      });
+
+      const summaryRows = Array.from(summaryMap.values())
+        .sort((a, b) => b.count - a.count)
+        .map((s) => ({
+          'Unit / Province': s.unit,
+          'Total Completed': s.count,
+          'Avg Turnaround (Hours)': Number((s.totalHours / s.count).toFixed(2)),
+          Regular: s.regular,
+          Priority: s.priority,
+          Urgent: s.urgent,
+        }));
+      const wsSummary = window.XLSX.utils.json_to_sheet(summaryRows);
+      wsSummary['!cols'] = [
+        { wch: 28 },
+        { wch: 16 },
+        { wch: 22 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 12 },
+      ];
+      window.XLSX.utils.book_append_sheet(wb, wsSummary, 'Unit Summary');
+
+      window.XLSX.writeFile(wb, `PCA-R10-Completed-Documents-${getCurrentDateInput()}.xlsx`);
+      showToast(`Exported ${list.length} completed document(s) to Excel (.xlsx)!`);
+    }
+
+    function renderAdminCompletedReport() {
+      const tbody = document.getElementById('completed-report-tbody');
+      const emptyEl = document.getElementById('completed-report-empty');
+      const countEl = document.getElementById('completed-report-count');
+      const avgEl = document.getElementById('completed-report-avg-time');
+      const unitsEl = document.getElementById('completed-report-units');
+      const footerCountEl = document.getElementById('completed-report-footer-count');
+      if (!tbody) return;
+
+      const list = getCompletedReportRows();
+      const totalMs = list.reduce((sum, doc) => sum + getCompletedTurnaroundMs(doc), 0);
+      const uniqueUnits = new Set(list.map((doc) => normalizeUnitId(doc.currentUnit)).filter(Boolean));
+
+      if (countEl) countEl.textContent = String(list.length);
+      if (avgEl) avgEl.textContent = list.length > 0 ? formatDurationHuman(totalMs / list.length) : '—';
+      if (unitsEl) unitsEl.textContent = String(uniqueUnits.size);
+      if (footerCountEl) {
+        footerCountEl.textContent = `${list.length} completed document${list.length === 1 ? '' : 's'} ready to export`;
+      }
+
+      if (list.length === 0) {
+        tbody.innerHTML = '';
+        emptyEl?.classList.remove('hidden');
+        safeRenderIcons();
+        return;
+      }
+
+      emptyEl?.classList.add('hidden');
+      tbody.innerHTML = list
+        .map((doc) => {
+          const history = Array.isArray(doc.history) ? doc.history : [];
+          const originUnit = history[0] ? getUnitInfo(history[0].fromUnit).short : '—';
+          const finalUnit = getUnitInfo(doc.currentUnit).short;
+          const lastEntry = history[history.length - 1] || null;
+          const completedBy = lastEntry?.sender || lastEntry?.recipient || 'Staff';
+          const arta = getDocArtaStatus(doc);
+          const turnaroundText = formatDurationHuman(getCompletedTurnaroundMs(doc));
+
+          return `
+            <tr class="hover:bg-emerald-50/40 transition">
+              <td class="py-2.5 px-3.5 whitespace-nowrap">
+                <div class="font-mono font-bold text-[#14532d]">${escapeHtml(doc.refNo)}</div>
+                <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${arta.badgeClass}">${escapeHtml(arta.priorityLabel)}</span>
+              </td>
+              <td class="py-2.5 px-3.5 max-w-xs">
+                <p class="font-semibold text-slate-800 line-clamp-2">${escapeHtml(doc.subject)}</p>
+              </td>
+              <td class="py-2.5 px-3.5 whitespace-nowrap text-slate-700 font-medium">
+                ${escapeHtml(originUnit)} &rarr; <strong>${escapeHtml(finalUnit)}</strong>
+              </td>
+              <td class="py-2.5 px-3.5 whitespace-nowrap text-slate-600">${escapeHtml(completedBy)}</td>
+              <td class="py-2.5 px-3.5 whitespace-nowrap text-slate-600">${escapeHtml(formatDisplayDateTime(doc.updatedAt))}</td>
+              <td class="py-2.5 px-3.5 whitespace-nowrap font-semibold text-emerald-800">${escapeHtml(turnaroundText)}</td>
+              <td class="py-2.5 px-3.5 whitespace-nowrap text-right">
+                <button type="button" data-completed-view-id="${escapeHtml(doc.id)}"
+                  class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-[#14532d] text-[#14532d] hover:text-white font-semibold transition cursor-pointer">
+                  View
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      tbody.querySelectorAll('[data-completed-view-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const docId = btn.getAttribute('data-completed-view-id');
+          document.getElementById('admin-completed-modal')?.classList.add('hidden');
+          if (docId) openTrackerModal(docId);
+        });
+      });
+
+      safeRenderIcons();
+    }
+
+    // =========================================================================
     // 10. EVENT LISTENERS (DASHBOARD, NEW SLIP, ROUTING, PRINT, DELETE)
     // =========================================================================
     function initEventListeners() {
@@ -3331,6 +4088,49 @@
       // Export CSV & Batch Print buttons
       document.getElementById('btn-export-csv')?.addEventListener('click', exportLogbookCsv);
       document.getElementById('btn-open-batch-print')?.addEventListener('click', () => openPrintModal(null, true));
+
+      // Admin Completed Documents Modal & Excel Export
+      const completedModal = document.getElementById('admin-completed-modal');
+      const openAdminCompletedModal = () => {
+        if (!isCurrentUserAdmin()) {
+          showToast('Only the System Admin can open Completed Reports.', 'warning');
+          return;
+        }
+        completedModal?.classList.remove('hidden');
+        renderAdminCompletedReport();
+      };
+      const closeAdminCompletedModal = () => completedModal?.classList.add('hidden');
+
+      document.getElementById('btn-admin-completed-reports')?.addEventListener('click', openAdminCompletedModal);
+      document.getElementById('kpi-card-completed')?.addEventListener('click', () => {
+        if (isCurrentUserAdmin()) {
+          openAdminCompletedModal();
+        } else {
+          selectedStatusFilter = 'COMPLETED';
+          const statusEl = document.getElementById('status-filter');
+          if (statusEl) statusEl.value = 'COMPLETED';
+          renderDocumentList();
+        }
+      });
+      document.getElementById('btn-close-admin-completed')?.addEventListener('click', closeAdminCompletedModal);
+      document.getElementById('admin-completed-backdrop')?.addEventListener('click', closeAdminCompletedModal);
+      document.getElementById('completed-report-search')?.addEventListener('input', renderAdminCompletedReport);
+      document.getElementById('completed-report-unit')?.addEventListener('change', renderAdminCompletedReport);
+      document.getElementById('completed-report-from')?.addEventListener('change', renderAdminCompletedReport);
+      document.getElementById('completed-report-to')?.addEventListener('change', renderAdminCompletedReport);
+      document.getElementById('btn-completed-clear-filters')?.addEventListener('click', () => {
+        const s = document.getElementById('completed-report-search');
+        const u = document.getElementById('completed-report-unit');
+        const f = document.getElementById('completed-report-from');
+        const t = document.getElementById('completed-report-to');
+        if (s) s.value = '';
+        if (u) u.value = 'ALL';
+        if (f) f.value = '';
+        if (t) t.value = '';
+        renderAdminCompletedReport();
+      });
+      document.getElementById('btn-export-completed-xlsx')?.addEventListener('click', exportCompletedToExcel);
+      document.getElementById('btn-export-completed-csv')?.addEventListener('click', () => exportCompletedToCsv(false));
 
       // New Routing Slip Modal
       const newModal = document.getElementById('new-doc-modal');
@@ -3446,7 +4246,7 @@
         showToast('Refreshed latest routing status.');
       });
 
-      // Forward / Return Tab Switchers
+      // Forward / Return Tab Switchers & Edit Details
       document.getElementById('tab-mode-forward')?.addEventListener('click', () => {
         const doc = documents.find((d) => d.id === activeTrackerDocId);
         setRouteFormMode('forward', doc);
@@ -3454,6 +4254,58 @@
       document.getElementById('tab-mode-return')?.addEventListener('click', () => {
         const doc = documents.find((d) => d.id === activeTrackerDocId);
         setRouteFormMode('return', doc);
+      });
+
+      document.getElementById('btn-toggle-edit-doc')?.addEventListener('click', () => {
+        const doc = documents.find((d) => d.id === activeTrackerDocId);
+        const editForm = document.getElementById('edit-doc-details-form');
+        if (!doc || !editForm || !canCurrentUserEditDocument(doc)) return;
+        const willOpen = editForm.classList.contains('hidden');
+        if (willOpen) {
+          document.getElementById('edit-doc-subject').value = doc.subject || '';
+          document.getElementById('edit-doc-priority').value = getDocPriority(doc);
+        }
+        editForm.classList.toggle('hidden', !willOpen);
+        safeRenderIcons();
+      });
+
+      document.getElementById('btn-cancel-edit-doc')?.addEventListener('click', () => {
+        document.getElementById('edit-doc-details-form')?.classList.add('hidden');
+      });
+
+      document.getElementById('edit-doc-details-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const doc = documents.find((d) => d.id === activeTrackerDocId);
+        if (!doc) return;
+        if (!canCurrentUserEditDocument(doc)) {
+          showToast('You can only edit routing slips currently assigned to your unit.', 'warning');
+          return;
+        }
+        const subject = document.getElementById('edit-doc-subject').value.trim();
+        const priority = document.getElementById('edit-doc-priority').value || 'REGULAR';
+        if (!subject) {
+          showToast('Subject cannot be empty.', 'warning');
+          return;
+        }
+        const updatedDoc = JSON.parse(JSON.stringify(doc));
+        updatedDoc.subject = subject;
+        updatedDoc.priority = priority;
+        if (Array.isArray(updatedDoc.history) && updatedDoc.history.length > 0) {
+          updatedDoc.history[0].priority = priority;
+        }
+        updatedDoc.updatedAt = new Date().toISOString();
+
+        const saveResult = await saveDocToSupabase(updatedDoc);
+        if (!saveResult?.ok) return;
+        Object.assign(doc, updatedDoc);
+        knownLatestTimestamps.set(doc.id, doc.updatedAt);
+        document.getElementById('edit-doc-details-form')?.classList.add('hidden');
+        renderRoadmapOnly(doc);
+        if (!isFocusedQrScanMode) {
+          saveDocumentsLocal();
+          renderDashboard();
+        }
+        showToast('Routing slip details updated.');
       });
 
       // Submit Routing / Return Movement
@@ -3517,8 +4369,10 @@
         if (!saveResult?.ok) return;
         Object.assign(doc, updatedDoc);
         knownLatestTimestamps.set(doc.id, doc.updatedAt);
-        saveDocumentsLocal();
-        renderDashboard();
+        if (!isFocusedQrScanMode) {
+          saveDocumentsLocal();
+          renderDashboard();
+        }
         openTrackerModal(doc.id);
         showToast(
           isReturn
@@ -3557,8 +4411,10 @@
         if (!saveResult?.ok) return;
         Object.assign(doc, updatedDoc);
         knownLatestTimestamps.set(doc.id, doc.updatedAt);
-        saveDocumentsLocal();
-        renderDashboard();
+        if (!isFocusedQrScanMode) {
+          saveDocumentsLocal();
+          renderDashboard();
+        }
         openTrackerModal(doc.id);
         showToast(`Reopened ${doc.refNo} for further routing.`);
       });
@@ -3657,19 +4513,30 @@
         .eq('user_id', userId)
         .maybeSingle();
       if (error) throw new Error(`Could not load your staff profile: ${error.message}`);
-      if (!data) throw new Error('No staff profile is linked to this account. Contact the Admin.');
+      if (!data) {
+        const err = new Error('No staff profile is linked to this account. Contact the Admin.');
+        err.isAccountRevoked = true;
+        throw err;
+      }
+      saveCachedProfile(userId, data);
       return data;
     }
 
     function makeCurrentUser(authUser, profile) {
       if (!profile.is_active || !profile.unit_id) {
-        throw new Error('Your account is awaiting Admin approval and unit assignment.');
+        const err = new Error('Your account is disabled or awaiting unit assignment. Contact the Admin.');
+        err.isAccountRevoked = true;
+        throw err;
       }
       if (profile.role === 'admin' && profile.unit_id !== 'ADMIN') {
-        throw new Error('This Admin profile is not configured correctly. Contact the system owner.');
+        const err = new Error('This Admin profile is not configured correctly. Contact the system owner.');
+        err.isAccountRevoked = true;
+        throw err;
       }
       if (profile.role !== 'admin' && profile.unit_id === 'ADMIN') {
-        throw new Error('This staff profile is not configured correctly. Contact the Admin.');
+        const err = new Error('This staff profile is not configured correctly. Contact the Admin.');
+        err.isAccountRevoked = true;
+        throw err;
       }
 
       const unitInfo =
@@ -3694,12 +4561,14 @@
       const loginScreen = document.getElementById('login-screen');
       if (loginScreen) loginScreen.classList.add('hidden');
       selectedUnitFilter = 'ALL';
+      selectedStaffScope = 'ALL';
 
       const nameEl = document.getElementById('header-user-name');
       const unitEl = document.getElementById('header-user-unit');
       if (nameEl) nameEl.textContent = session.fullName;
       if (unitEl) unitEl.textContent = session.label;
       document.getElementById('btn-manage-staff')?.classList.toggle('hidden', !isCurrentUserAdmin());
+      document.getElementById('btn-admin-completed-reports')?.classList.toggle('hidden', !isCurrentUserAdmin());
 
       myUnitStation = session.station || 'ALL';
       safeStorageSet(MY_UNIT_KEY, myUnitStation);
@@ -3726,7 +4595,7 @@
     }
 
     function showAuthError(errorId, message) {
-      const textEl = document.getElementById(errorId === 'login-error-msg' ? 'login-error-text' : 'register-error-text');
+      const textEl = document.getElementById(errorId.replace(/-msg$/, '-text'));
       const box = document.getElementById(errorId);
       if (textEl) textEl.textContent = message;
       box?.classList.remove('hidden');
@@ -3753,49 +4622,30 @@
         return;
       }
 
-      const knownUnits = [
-        ...UNITS.map((unit) => ({ id: unit.id, name: unit.name })),
-        ...PROVINCIAL_OFFICES.map((unit) => ({ id: unit.id, name: unit.name })),
-      ];
       listEl.innerHTML = data
         .map((profile) => {
           const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.email;
           const isAdminProfile = profile.role === 'admin';
-          const status = !profile.unit_id
-            ? 'Pending unit assignment'
-            : profile.is_active
-              ? 'Active'
-              : 'Disabled';
-          const units = [...knownUnits];
-          if (profile.unit_id && profile.unit_id !== 'ADMIN' && !units.some((unit) => unit.id === profile.unit_id)) {
-            units.push({ id: profile.unit_id, name: profile.unit_id });
-          }
-          const options = [
-            '<option value="">Choose assigned unit...</option>',
-            ...units.map(
-              (unit) =>
-                `<option value="${escapeHtml(unit.id)}" ${profile.unit_id === unit.id || (!profile.unit_id && profile.requested_unit_id === unit.id) ? 'selected' : ''}>${escapeHtml(unit.name)}</option>`
-            ),
-          ].join('');
+          const assignedUnit = profile.unit_id || profile.requested_unit_id || '';
+          const assignedUnitLabel =
+            assignedUnit && assignedUnit !== 'ADMIN' ? getUnitInfo(assignedUnit).fullName : '';
+          const displayEmail =
+            profile.email && !profile.email.endsWith('@pca.local') ? profile.email : '';
+          const status = profile.is_active ? 'Active' : 'Disabled';
           return `
-            <div data-profile-card="${escapeHtml(profile.user_id)}" class="rounded-xl border border-slate-200 px-4 py-3 space-y-3">
-              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <p class="text-sm font-bold text-slate-800">${escapeHtml(name)}</p>
-                  <p class="text-xs text-slate-500">${escapeHtml(profile.email || '')}</p>
-                  <span class="inline-flex mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${profile.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${escapeHtml(status)}</span>
-                  ${profile.requested_unit_id ? `<p class="mt-1 text-xs text-slate-600">Requested: <strong>${escapeHtml(getUnitInfo(profile.requested_unit_id).fullName)}</strong></p>` : ''}
-                </div>
-                ${isAdminProfile ? '<span class="text-xs font-semibold text-slate-500">Administrator</span>' : ''}
+            <div data-profile-card="${escapeHtml(profile.user_id)}" class="rounded-xl border border-slate-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-slate-800">${escapeHtml(name)}</p>
+                ${displayEmail ? `<p class="text-xs text-slate-500">${escapeHtml(displayEmail)}</p>` : ''}
+                ${assignedUnitLabel ? `<p class="mt-0.5 text-xs text-slate-600">Unit: <strong>${escapeHtml(assignedUnitLabel)}</strong></p>` : ''}
+                <span class="inline-flex mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${profile.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${escapeHtml(status)}</span>
               </div>
               ${
                 isAdminProfile
-                  ? ''
-                  : `<div class="flex flex-col sm:flex-row gap-2">
-                      <select data-profile-unit class="min-w-0 flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">${options}</select>
-                      <button type="button" data-profile-action="save-unit" class="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 hover:bg-emerald-100">Save &amp; Approve</button>
-                      <button type="button" data-profile-action="toggle" class="px-3 py-2 rounded-lg text-xs font-semibold ${profile.is_active ? 'bg-amber-50 text-amber-900 hover:bg-amber-100' : 'bg-sky-50 text-sky-800 hover:bg-sky-100'}">${profile.is_active ? 'Disable' : 'Enable'}</button>
-                      <button type="button" data-profile-action="remove" class="px-3 py-2 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Remove access</button>
+                  ? '<span class="text-xs font-semibold text-slate-500 shrink-0">Administrator</span>'
+                  : `<div class="flex flex-wrap items-center gap-2 shrink-0">
+                      <button type="button" data-profile-action="toggle" class="px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${profile.is_active ? 'bg-amber-50 text-amber-900 hover:bg-amber-100' : 'bg-sky-50 text-sky-800 hover:bg-sky-100'}">${profile.is_active ? 'Disable' : 'Enable'}</button>
+                      <button type="button" data-profile-action="remove" class="px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer bg-rose-50 text-rose-700 hover:bg-rose-100">Remove access</button>
                     </div>`
               }
             </div>
@@ -3828,6 +4678,88 @@
       };
       bindPinVisibilityToggle('btn-toggle-login-pin', 'login-unit-pin');
       bindPinVisibilityToggle('btn-toggle-admin-pin', 'staff-unit-pin-value');
+      bindPinVisibilityToggle('btn-toggle-qr-pin', 'qr-login-pin');
+
+      document.getElementById('qr-inline-login-form')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        document.getElementById('qr-login-error-msg')?.classList.add('hidden');
+        const enteredName = document.getElementById('qr-login-name').value.trim().replace(/\s+/g, ' ').toLowerCase();
+        const password = document.getElementById('qr-login-pin').value;
+        const client = initSupabaseClient();
+        if (!client) {
+          showAuthError('qr-login-error-msg', 'Supabase Auth is unavailable. Check your connection and configuration.');
+          return;
+        }
+
+        const submitBtn = document.getElementById('qr-login-submit-btn');
+        const submitLabel = document.getElementById('qr-login-submit-label');
+        if (submitBtn) submitBtn.disabled = true;
+        if (submitLabel) submitLabel.textContent = 'Signing in...';
+
+        try {
+          const response = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-clean`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: SUPABASE_PUBLISHABLE_KEY,
+              Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+            },
+            body: JSON.stringify({
+              action: 'staff-login',
+              full_name: enteredName,
+              password,
+            }),
+          });
+          const result = await response.json();
+          if (!response.ok || !result.ok) throw new Error(result.error || 'Name or unit PIN is incorrect.');
+          const { error: sessionError } = await client.auth.setSession({
+            access_token: result.access_token,
+            refresh_token: result.refresh_token,
+          });
+          if (sessionError) throw sessionError;
+          const authUser = (await client.auth.getUser()).data.user;
+          if (!authUser) throw new Error('Supabase did not return an authenticated user.');
+          const profile = await fetchStaffProfile(authUser.id);
+          const registeredName = [profile.first_name, profile.last_name]
+            .filter(Boolean)
+            .join(' ')
+            .trim()
+            .replace(/\s+/g, ' ')
+            .toLowerCase();
+          if (enteredName !== registeredName) {
+            throw new Error('The name does not match this account. Check the registered name or contact the Admin.');
+          }
+          currentAuthUser = makeCurrentUser(authUser, profile);
+          activateFocusedQrScanMode(currentAuthUser);
+          document.getElementById('qr-inline-login-form')?.reset();
+          await loadFocusedScannedDocument(getTrackRefFromUrl());
+          showToast('Signed in! You can now edit or forward this scanned slip.');
+        } catch (error) {
+          if (client.auth) await client.auth.signOut();
+          currentAuthUser = null;
+          showAuthError('qr-login-error-msg', error.message || 'Unable to sign in. Check your credentials or contact the Admin.');
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+          if (submitLabel) submitLabel.textContent = 'Sign In to Edit / Forward';
+        }
+      });
+
+      document.getElementById('btn-qr-signout')?.addEventListener('click', async () => {
+        const client = initSupabaseClient();
+        const staffIdToClear = currentAuthUser?.staffId;
+        if (client?.auth) {
+          const { error } = await client.auth.signOut();
+          if (error) await client.auth.signOut({ scope: 'local' });
+        }
+        clearCachedProfile(staffIdToClear);
+        clearCachedDocumentsForStaff(staffIdToClear);
+        currentAuthUser = null;
+        documents = [];
+        activatePublicTrackMode();
+        await handleDeepLinkTrack();
+        safeRenderIcons();
+        showToast('Signed out. Switched back to View-Only Tracker.');
+      });
 
       const showAuthTab = (tab) => {
         document.getElementById('login-error-msg')?.classList.add('hidden');
@@ -4029,8 +4961,11 @@
           realtimeSyncTimeoutId = null;
         }
         clearCachedDocumentsForStaff(staffIdToClear);
+        clearCachedProfile(staffIdToClear);
         clearSessionSensitiveState();
         document.getElementById('btn-manage-staff')?.classList.add('hidden');
+        document.getElementById('btn-admin-completed-reports')?.classList.add('hidden');
+        document.getElementById('admin-completed-modal')?.classList.add('hidden');
         closeTrackerModal();
         document.getElementById('login-staff-name').value = '';
         document.getElementById('login-unit-pin').value = '';
@@ -4098,37 +5033,20 @@
         if (!client) return;
 
         try {
-          if (action === 'save-unit') {
-            const unitId = card.querySelector('[data-profile-unit]')?.value;
-            if (!unitId) {
-              showToast('Choose a unit before approving this account.', 'warning');
-              return;
-            }
-            const { error } = await client
-              .from(SUPABASE_PROFILES_TABLE)
-              .update({ unit_id: unitId, is_active: true })
-              .eq('user_id', userId);
-            if (error) throw error;
-            showToast('Unit assigned and account approved.');
-          } else if (action === 'toggle') {
+          if (action === 'toggle') {
             const isActive = button.textContent.trim() === 'Disable';
-            const unitId = card.querySelector('[data-profile-unit]')?.value;
-            if (!isActive && !unitId) {
-              showToast('Assign a unit before enabling this account.', 'warning');
-              return;
-            }
             const { error } = await client
               .from(SUPABASE_PROFILES_TABLE)
-              .update({ is_active: !isActive, ...(unitId ? { unit_id: unitId } : {}) })
+              .update({ is_active: !isActive })
               .eq('user_id', userId);
             if (error) throw error;
             showToast(`Staff account ${isActive ? 'disabled' : 'enabled'}.`);
           } else if (action === 'remove') {
-            const email = card.querySelector('p.text-xs')?.textContent || 'this account';
-            if (!window.confirm(`Remove database access for ${email}? The Auth account itself will remain.`)) return;
+            const staffName = card.querySelector('p.text-sm')?.textContent || 'this account';
+            if (!window.confirm(`Remove access for ${staffName}? They will no longer be able to sign in unless they register again.`)) return;
             const { error } = await client.from(SUPABASE_PROFILES_TABLE).delete().eq('user_id', userId);
             if (error) throw error;
-            showToast('Staff profile removed; database access is revoked.');
+            showToast('Staff account removed; access is revoked.');
           }
           await renderAdminStaffList();
         } catch (error) {
@@ -4154,29 +5072,74 @@
           return;
         }
 
+        if (!hasTrackDeepLink() && safeStorageGet('pca-r10-auth-session')) {
+          document.getElementById('login-screen')?.classList.add('hidden');
+        }
+
         const { data: sessionData, error: sessionError } = await client.auth.getSession();
         if (sessionError) throw sessionError;
-        const authUser = sessionData.session?.user || null;
+        let activeSession = sessionData.session || null;
+        if (
+          activeSession?.expires_at &&
+          activeSession.expires_at * 1000 <= Date.now() + 60_000
+        ) {
+          const { data: refreshed, error: refreshError } = await client.auth.refreshSession();
+          if (!refreshError && refreshed?.session) {
+            activeSession = refreshed.session;
+          }
+        }
+        const authUser = activeSession?.user || null;
 
         if (authUser) {
           try {
             const profile = await fetchStaffProfile(authUser.id);
             currentAuthUser = makeCurrentUser(authUser, profile);
+            if (hasTrackDeepLink()) {
+              activateFocusedQrScanMode(currentAuthUser);
+              await loadFocusedScannedDocument(getTrackRefFromUrl());
+              safeRenderIcons();
+              return;
+            }
             clearStaleStaffDocumentCaches(authUser.id);
             loadDocumentsLocal();
             applyLoggedInUserUI(currentAuthUser);
             renderDashboard();
             await syncFromSupabase(true);
             startAutoSync();
-
-            const scannedRef = getTrackRefFromUrl();
-            if (scannedRef) await openScannedDocForLoggedInUser(scannedRef);
             safeRenderIcons();
             return;
           } catch (error) {
+            const isAuthRevoked =
+              Boolean(error?.isAccountRevoked) ||
+              error?.status === 400 ||
+              error?.status === 401 ||
+              /invalid refresh token|refresh token not found/i.test(error?.message || '');
+
+            if (!isAuthRevoked) {
+              const cachedProfile = loadCachedProfile(authUser.id);
+              if (cachedProfile && cachedProfile.is_active && cachedProfile.unit_id) {
+                currentAuthUser = makeCurrentUser(authUser, cachedProfile);
+                if (hasTrackDeepLink()) {
+                  activateFocusedQrScanMode(currentAuthUser);
+                  await loadFocusedScannedDocument(getTrackRefFromUrl());
+                  safeRenderIcons();
+                  return;
+                }
+                clearStaleStaffDocumentCaches(authUser.id);
+                loadDocumentsLocal();
+                applyLoggedInUserUI(currentAuthUser);
+                renderDashboard();
+                updateCloudStatusUI(false, 'Restored saved session offline; auto-sync will reconnect automatically.');
+                startAutoSync();
+                safeRenderIcons();
+                return;
+              }
+            }
+
             const { error: signOutError } = await client.auth.signOut();
             if (signOutError) console.error('Could not clear an unapproved Auth session:', signOutError);
             clearCachedDocumentsForStaff(authUser.id);
+            clearCachedProfile(authUser.id);
             knownLatestTimestamps.clear();
             incomingAlertDocId = null;
             currentAuthUser = null;
