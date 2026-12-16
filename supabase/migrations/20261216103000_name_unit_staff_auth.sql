@@ -34,6 +34,35 @@ CREATE UNIQUE INDEX IF NOT EXISTS staff_login_accounts_name_unit_idx
 CREATE UNIQUE INDEX IF NOT EXISTS staff_login_accounts_normalized_name_idx
   ON public.staff_login_accounts (normalized_name);
 
+CREATE OR REPLACE FUNCTION public.staff_verify_unit_pin(p_unit_id text, p_pin text)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  stored_pin_hash text;
+BEGIN
+  IF p_unit_id IS NULL OR p_pin IS NULL OR pg_catalog.btrim(p_pin) !~ '^[0-9]{4}$' THEN
+    RETURN false;
+  END IF;
+
+  SELECT signup_code.pin_hash
+  INTO stored_pin_hash
+  FROM public.staff_unit_signup_codes AS signup_code
+  WHERE signup_code.unit_id = pg_catalog.btrim(p_unit_id)
+    AND signup_code.is_active
+  LIMIT 1;
+
+  RETURN stored_pin_hash IS NOT NULL
+     AND extensions.crypt(pg_catalog.btrim(p_pin), stored_pin_hash) = stored_pin_hash;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.staff_verify_unit_pin(text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staff_verify_unit_pin(text, text) TO authenticated;
+
 ALTER TABLE public.staff_login_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_login_accounts ENABLE ROW LEVEL SECURITY;
 

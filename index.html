@@ -276,7 +276,16 @@
       <!-- TAB 2: REGISTER STAFF -->
       <form id="register-account-form" class="hidden p-6 space-y-4">
         <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 leading-relaxed">
-          I-register ang iyong pangalan at unit. Ang Admin ang magbibigay ng password kapag naka-approve na ang account.
+          I-register ang iyong pangalan, unit, at ang 4-digit password na itinakda ng Admin para sa unit.
+        </div>
+
+        <div>
+          <label for="reg-unit-pin" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            4-Digit Unit Password <span class="text-red-500">*</span>
+          </label>
+          <input id="reg-unit-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="new-password"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition" />
+          <p class="mt-1 text-[11px] text-slate-500">Gamitin ang unit password na itinakda ng Admin. Hindi kailangan ng Admin approval.</p>
         </div>
 
         <div>
@@ -1306,7 +1315,7 @@
       </div>
       <div class="p-5 overflow-y-auto space-y-4">
         <p class="text-xs leading-relaxed text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-3">
-          Staff accounts activate automatically when the correct unit PIN is used. Share each PIN only with its unit. A unit PIN locks after accounts are assigned; changing it requires resetting those users' Auth passwords. Removing a profile revokes database access but does not delete the user's Auth identity.
+          Set the 4-digit password for each unit or province. Staff can create their own account immediately using the unit name and this password. No Admin approval is required.
         </p>
         <form id="staff-unit-pin-form" class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 rounded-xl border border-slate-200 p-3">
           <label class="sr-only" for="staff-unit-pin-unit">Unit, province, or Admin</label>
@@ -1316,17 +1325,6 @@
           <label class="sr-only" for="staff-unit-pin-value">New PIN</label>
           <input id="staff-unit-pin-value" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="new-password" placeholder="4-digit PIN" class="min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800" />
           <button type="submit" class="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-700 text-white hover:bg-emerald-800">Set PIN</button>
-        </form>
-        <form id="staff-provision-form" class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-          <label class="sr-only" for="staff-provision-name">Staff full name</label>
-          <input id="staff-provision-name" type="text" required autocomplete="off" placeholder="Registered staff name" class="min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800" />
-          <label class="sr-only" for="staff-provision-unit">Staff unit</label>
-          <select id="staff-provision-unit" required class="min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">
-            <option value="">Choose unit/province...</option>
-          </select>
-          <label class="sr-only" for="staff-provision-password">Unit password</label>
-          <input id="staff-provision-password" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="new-password" placeholder="4-digit password" class="min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800" />
-          <button type="submit" class="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-700 text-white hover:bg-emerald-800">Approve &amp; Create</button>
         </form>
         <div id="staff-admin-list" class="space-y-2"></div>
       </div>
@@ -2279,13 +2277,6 @@
         signupPinUnitEl.innerHTML = `
           <option value="">Choose unit/province...</option>
           <option value="ADMIN">System Admin</option>
-          ${fromUnitHtml}
-        `;
-      }
-      const provisionUnitEl = document.getElementById('staff-provision-unit');
-      if (provisionUnitEl) {
-        provisionUnitEl.innerHTML = `
-          <option value="">Choose unit/province...</option>
           ${fromUnitHtml}
         `;
       }
@@ -3831,7 +3822,7 @@
         }
 
         try {
-          const response = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-name`, {
+          const response = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-clean`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -3875,8 +3866,17 @@
         document.getElementById('register-error-msg')?.classList.add('hidden');
         const fullName = document.getElementById('reg-full-name').value.trim().replace(/\s+/g, ' ');
         const requestedUnitId = document.getElementById('reg-requested-unit').value;
+        const unitPassword = document.getElementById('reg-unit-pin').value;
         if (!fullName) {
           showAuthError('register-error-msg', 'Please enter your full name.');
+          return;
+        }
+        if (!requestedUnitId) {
+          showAuthError('register-error-msg', 'Please choose your unit or province.');
+          return;
+        }
+        if (!/^[0-9]{4}$/.test(unitPassword)) {
+          showAuthError('register-error-msg', 'The unit password must be exactly 4 digits.');
           return;
         }
         const client = initSupabaseClient();
@@ -3886,7 +3886,7 @@
         }
 
         try {
-          const response = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-name`, {
+          const response = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-clean`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -3894,16 +3894,17 @@
               Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
             },
             body: JSON.stringify({
-              action: 'register-request',
+              action: 'staff-register',
               full_name: fullName,
               unit_id: requestedUnitId,
+              password: unitPassword,
             }),
           });
           const result = await response.json();
-          if (!response.ok || !result.ok) throw new Error(result.error || 'Could not submit the registration request.');
+          if (!response.ok || !result.ok) throw new Error(result.error || 'Could not create the staff account.');
           formRegister.reset();
           showAuthTab('signin');
-          showToast('Registration submitted. Wait for the Admin to approve and give you the unit password.');
+          showToast('Account created. You can sign in now.');
         } catch (error) {
           showAuthError('register-error-msg', error.message || 'Could not create the account.');
         }
@@ -3990,48 +3991,6 @@
       const modal = document.getElementById('staff-admin-modal');
       const listEl = document.getElementById('staff-admin-list');
       const closeModal = () => modal?.classList.add('hidden');
-
-      document.getElementById('staff-provision-form')?.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        if (!isCurrentUserAdmin()) {
-          showToast('Only an authenticated Admin can provision staff accounts.', 'warning');
-          return;
-        }
-        const client = initSupabaseClient();
-        if (!client) return;
-        const session = await client.auth.getSession();
-        const accessToken = session.data.session?.access_token;
-        if (!accessToken) {
-          showToast('Your Admin session is unavailable. Sign in again.', 'warning');
-          return;
-        }
-        const fullName = document.getElementById('staff-provision-name').value.trim().replace(/\s+/g, ' ');
-        const unitId = document.getElementById('staff-provision-unit').value;
-        const password = document.getElementById('staff-provision-password').value;
-        try {
-          const response = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-name`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              apikey: SUPABASE_PUBLISHABLE_KEY,
-              Authorization: `Bearer ${accessToken}`,
-            },
-            body: JSON.stringify({
-              action: 'admin-provision',
-              full_name: fullName,
-              unit_id: unitId,
-              password,
-            }),
-          });
-          const result = await response.json();
-          if (!response.ok || !result.ok) throw new Error(result.error || 'Could not provision staff.');
-          document.getElementById('staff-provision-form').reset();
-          showToast(`${fullName} approved and provisioned for ${unitId}.`);
-          await renderAdminStaffList();
-        } catch (error) {
-          showToast(`Could not provision staff: ${error.message}`, 'warning');
-        }
-      });
 
       document.getElementById('staff-unit-pin-form')?.addEventListener('submit', async (event) => {
         event.preventDefault();
