@@ -188,19 +188,8 @@
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased print-mode-single">
 
-  <!-- ==================== UNIT / PROVINCIAL LOGIN & STAFF REGISTRATION SCREEN ==================== -->
+  <!-- ==================== SUPABASE AUTH LOGIN & STAFF REGISTRATION SCREEN ==================== -->
   <div id="login-screen" class="fixed inset-0 z-50 bg-gradient-to-br from-[#0f3d21] via-[#14532d] to-[#166534] flex items-center justify-center p-4 overflow-y-auto">
-    <script>
-      // Hide login screen immediately before first paint if user already has an active persistent session
-      try {
-        if (
-          (window.localStorage && window.localStorage.getItem('pca_r10_auth_session_v1')) ||
-          document.cookie.indexOf('pca_r10_auth_session_v1=') !== -1
-        ) {
-          document.getElementById('login-screen').classList.add('hidden');
-        }
-      } catch (e) {}
-    </script>
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-emerald-900/20 overflow-hidden my-auto">
       <!-- Top Agency Banner -->
       <div class="bg-[#14532d] text-white px-6 py-5 text-center relative overflow-hidden">
@@ -217,7 +206,7 @@
           PCA Region X Routing System
         </h1>
         <p class="text-xs text-emerald-100/85 mt-0.5">
-          Sign in with your registered name, office, and matching Unit/Province PIN
+          Sign in using your registered name and Admin-issued password
         </p>
 
         <!-- Auth Mode Switcher Tabs: Sign In | Register -->
@@ -243,114 +232,23 @@
 
       <!-- TAB 1: SIGN IN PANEL -->
       <div id="auth-panel-signin" class="p-6 space-y-4">
-        <!-- Registered Staff Quick-Pick -->
-        <div id="saved-accounts-section" class="hidden space-y-2">
-          <div class="flex items-center justify-between">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-              <i data-lucide="users" class="w-3.5 h-3.5 text-emerald-700"></i>
-              <span>Registered Staff (Click to Select)</span>
-            </p>
-          </div>
-          <div id="saved-accounts-list" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1"></div>
-        </div>
-
         <!-- Sign-In Form -->
         <form id="unit-login-form" class="space-y-3.5">
-          <div id="login-unit-select-wrap">
-            <label for="login-unit-select" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              Office / Province / Region / Unit <span class="text-red-500">*</span>
-            </label>
-            <select
-              id="login-unit-select"
-              required
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition cursor-pointer"
-            >
-              <optgroup label="PCA Region X Units">
-                <option value="ORM">ORM (Office of Regional Manager)</option>
-                <option value="TU">TU (Technical Unit)</option>
-                <option value="AU">AU (Administrative Unit)</option>
-                <option value="FU">FU (Accounting Unit)</option>
-                <option value="Disbursing">Disbursing Unit</option>
-                <option value="CPRO">Regulatory (CPRO)</option>
-              </optgroup>
-              <optgroup label="Provincial / Satellite Offices">
-                <option value="Bukidnon Satellite Office">Bukidnon Satellite Office</option>
-                <option value="Camiguin Satellite Office">Camiguin Satellite Office</option>
-                <option value="Lanao del Norte">Lanao del Norte</option>
-                <option value="Misamis Oriental">Misamis Oriental</option>
-                <option value="Misamis Occidental">Misamis Occidental</option>
-              </optgroup>
-              <optgroup label="Other Region / Office">
-                <option value="OTHER">Other Region / Office (Type below)</option>
-              </optgroup>
-            </select>
-          </div>
-
-          <div id="login-custom-office-wrap" class="hidden">
-            <label for="login-custom-office" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              Specify Region / Province / Office <span class="text-red-500">*</span>
-            </label>
-            <input
-              id="login-custom-office"
-              type="text"
-              placeholder="e.g., PCA Region IX / Central Office"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition"
-            />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="login-first-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                First Name (Pangalan) <span class="text-red-500">*</span>
-              </label>
-              <input
-                id="login-first-name"
-                type="text"
-                required
-                placeholder="e.g., Juan"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition"
-              />
-            </div>
-            <div>
-              <label for="login-last-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Last Name (Apilyedo) <span class="text-red-500">*</span>
-              </label>
-              <input
-                id="login-last-name"
-                type="text"
-                required
-                placeholder="e.g., Dela Cruz"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition"
-              />
-            </div>
-          </div>
-          <p class="text-[11px] text-slate-400 -mt-1.5">Your First &amp; Last Name auto-fills as Sender when logging routing movements.</p>
-
           <div>
-            <label id="login-pin-label" for="login-pin-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              Unit / Province PIN <span class="text-red-500">*</span>
+            <label for="login-staff-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+              Registered Full Name <span class="text-red-500">*</span>
             </label>
-            <div class="relative">
-              <input
-                id="login-pin-input"
-                type="password"
-                inputmode="numeric"
-                maxlength="12"
-                required
-                placeholder="Enter PIN provided by Admin"
-                class="w-full pl-4 pr-11 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-mono tracking-widest text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition"
-              />
-              <button
-                id="btn-toggle-pin-visibility"
-                type="button"
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-                title="Show/Hide PIN"
-              >
-                <i id="icon-pin-eye" data-lucide="eye" class="w-4 h-4"></i>
-              </button>
-            </div>
-            <p id="login-pin-helper" class="text-[11px] text-slate-400 mt-1">Register your name and office on this browser before your first sign-in. Ask your System Administrator for your office PIN.</p>
+            <input id="login-staff-name" type="text" autocomplete="name" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition" />
           </div>
+          <div>
+            <label for="login-unit-pin" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+              Admin-issued Password <span class="text-red-500">*</span>
+            </label>
+            <input id="login-unit-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" minlength="4" maxlength="4" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition" />
+          </div>
+          <p class="text-[11px] text-slate-400">The name must match the one saved during registration.</p>
 
           <button
             type="submit"
@@ -364,7 +262,7 @@
         <!-- Login Error Message -->
         <div id="login-error-msg" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700 flex items-center gap-2">
           <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
-          <span id="login-error-text">Invalid Unit/Province PIN. Please ask your System Admin.</span>
+          <span id="login-error-text">Unable to sign in. Check your credentials or contact the Admin.</span>
         </div>
 
         <div class="pt-2 border-t border-slate-100 text-center">
@@ -375,85 +273,40 @@
         </div>
       </div>
 
-      <!-- TAB 2: REGISTER STAFF NAME (No Records/Admin option, No PIN field) -->
+      <!-- TAB 2: REGISTER STAFF -->
       <form id="register-account-form" class="hidden p-6 space-y-4">
         <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 leading-relaxed">
-          <strong>Staff Name Registration:</strong> Ilagay lang ang iyong <strong>First Name</strong>, <strong>Last Name</strong>, at <strong>Province / Region / Unit</strong>. Iba-iba man ang pangalan ng staff sa bawat unit o probinsya, <strong>iisang Unit/Province PIN</strong> lang mula sa Admin ang gagamitin sa pag-Sign In.
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="reg-first-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              First Name (Pangalan) <span class="text-red-500">*</span>
-            </label>
-            <input
-              id="reg-first-name"
-              type="text"
-              required
-              placeholder="e.g., Juan"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition"
-            />
-          </div>
-          <div>
-            <label for="reg-last-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              Last Name (Apilyedo) <span class="text-red-500">*</span>
-            </label>
-            <input
-              id="reg-last-name"
-              type="text"
-              required
-              placeholder="e.g., Dela Cruz"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition"
-            />
-          </div>
+          I-register ang iyong pangalan at unit. Ang Admin ang magbibigay ng password kapag naka-approve na ang account.
         </div>
 
         <div>
-          <label for="reg-unit-select" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-            Province / Region / Unit <span class="text-red-500">*</span>
-          </label>
-          <select
-            id="reg-unit-select"
-            required
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition cursor-pointer"
-          >
-            <optgroup label="PCA Region X Units">
-              <option value="ORM">ORM (Office of Regional Manager)</option>
-              <option value="TU">TU (Technical Unit)</option>
-              <option value="AU">AU (Administrative Unit)</option>
-              <option value="FU">FU (Accounting Unit)</option>
-              <option value="Disbursing">Disbursing Unit</option>
-              <option value="CPRO">Regulatory (CPRO)</option>
-            </optgroup>
-            <optgroup label="Provincial / Satellite Offices">
-              <option value="Bukidnon Satellite Office">Bukidnon Satellite Office</option>
-              <option value="Camiguin Satellite Office">Camiguin Satellite Office</option>
-              <option value="Lanao del Norte">Lanao del Norte</option>
-              <option value="Misamis Oriental">Misamis Oriental</option>
-              <option value="Misamis Occidental">Misamis Occidental</option>
-            </optgroup>
-            <optgroup label="Other Region / Office">
-              <option value="OTHER">Other Region / Office (Type below)</option>
-            </optgroup>
-          </select>
-        </div>
-
-        <div id="reg-custom-office-wrap" class="hidden">
-          <label for="reg-custom-office" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-            Specify Region / Province / Office <span class="text-red-500">*</span>
+          <label for="reg-full-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            Full Name (Buong Pangalan) <span class="text-red-500">*</span>
           </label>
           <input
-            id="reg-custom-office"
+            id="reg-full-name"
             type="text"
-            placeholder="e.g., PCA Region IX / Central Office"
+            required
+            autocomplete="name"
+            placeholder="e.g., Juan Dela Cruz"
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition"
           />
         </div>
 
+        <div>
+          <label for="reg-requested-unit" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+            Unit / Province <span class="text-red-500">*</span>
+          </label>
+          <select id="reg-requested-unit" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition">
+            <option value="">Select your unit or provincial office...</option>
+          </select>
+          <p class="mt-1 text-[11px] text-slate-500">Ito ang magiging unit/province ng account pagkatapos ng Admin approval.</p>
+        </div>
         <!-- Register Error Message -->
         <div id="register-error-msg" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700 flex items-center gap-2">
           <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
-          <span id="register-error-text">Please complete your First Name and Last Name.</span>
+          <span id="register-error-text">Please complete all fields.</span>
         </div>
 
         <button
@@ -461,7 +314,7 @@
           class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-md transition cursor-pointer"
         >
           <i data-lucide="user-check" class="w-4 h-4"></i>
-          <span>Save Staff Name &amp; Proceed to Sign In</span>
+          <span>Create Account</span>
         </button>
       </form>
     </div>
@@ -515,8 +368,9 @@
 
           <!-- Automatic Live DB Status Badge -->
           <span
+            id="db-status-badge"
             class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-emerald-50 border border-white/15 select-none"
-            title="Automatic Supabase Live Sync is active"
+            title="Supabase connection status"
           >
             <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
             <span id="cloud-status-label">Connecting...</span>
@@ -1421,7 +1275,7 @@
         </div>
 
         <p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-          To switch to a different Unit or Province, sign out and enter that office's assigned PIN.
+          Unit assignments are managed by the Admin. Contact your Admin if your office assignment changes.
         </p>
 
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -1443,8 +1297,8 @@
     <div class="relative bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
       <div class="bg-[#14532d] text-white px-5 py-4 flex items-center justify-between shrink-0">
         <div>
-          <h2 class="text-base font-bold">Manage Registered Staff</h2>
-          <p class="text-[11px] text-emerald-100 mt-0.5">Enable or disable a saved staff profile.</p>
+          <h2 class="text-base font-bold">Manage Staff Accounts</h2>
+          <p class="text-[11px] text-emerald-100 mt-0.5">Assign units, approve access, disable, or remove profiles.</p>
         </div>
         <button id="btn-close-staff-admin" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" title="Close">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -1452,8 +1306,28 @@
       </div>
       <div class="p-5 overflow-y-auto space-y-4">
         <p class="text-xs leading-relaxed text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-3">
-          Staff profiles and disabled status are stored only in this browser. Disable blocks that exact name and office here; Remove only clears the saved profile and does not prevent sign-in. Shared Unit/Province PINs are not revoked, and these changes do not apply on other devices.
+          Staff accounts activate automatically when the correct unit PIN is used. Share each PIN only with its unit. A unit PIN locks after accounts are assigned; changing it requires resetting those users' Auth passwords. Removing a profile revokes database access but does not delete the user's Auth identity.
         </p>
+        <form id="staff-unit-pin-form" class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 rounded-xl border border-slate-200 p-3">
+          <label class="sr-only" for="staff-unit-pin-unit">Unit, province, or Admin</label>
+          <select id="staff-unit-pin-unit" required class="min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">
+            <option value="">Choose unit/province...</option>
+          </select>
+          <label class="sr-only" for="staff-unit-pin-value">New PIN</label>
+          <input id="staff-unit-pin-value" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="new-password" placeholder="4-digit PIN" class="min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800" />
+          <button type="submit" class="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-700 text-white hover:bg-emerald-800">Set PIN</button>
+        </form>
+        <form id="staff-provision-form" class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+          <label class="sr-only" for="staff-provision-name">Staff full name</label>
+          <input id="staff-provision-name" type="text" required autocomplete="off" placeholder="Registered staff name" class="min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800" />
+          <label class="sr-only" for="staff-provision-unit">Staff unit</label>
+          <select id="staff-provision-unit" required class="min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">
+            <option value="">Choose unit/province...</option>
+          </select>
+          <label class="sr-only" for="staff-provision-password">Unit password</label>
+          <input id="staff-provision-password" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="new-password" placeholder="4-digit password" class="min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800" />
+          <button type="submit" class="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-700 text-white hover:bg-emerald-800">Approve &amp; Create</button>
+        </form>
         <div id="staff-admin-list" class="space-y-2"></div>
       </div>
     </div>
@@ -1470,40 +1344,11 @@
     const SUPABASE_URL = 'https://scouoihzispksszdnfof.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_z1shwMZDsZ-jsUsdMmML3Q_O5_s8Pj2';
     const SUPABASE_TABLE = 'routing_documents';
+    const SUPABASE_PROFILES_TABLE = 'staff_profiles';
 
     const STORAGE_KEY = 'pca_r10_routing_docs_v3';
     const MY_UNIT_KEY = 'pca_r10_my_unit_station_v1';
-    const AUTH_SESSION_KEY = 'pca_r10_auth_session_v1';
-    const REGISTERED_USERS_KEY = 'pca_r10_registered_staff_v2';
     const DEFAULT_PUBLIC_SITE_URL = 'https://joashrautraut.github.io/PCAR10-RoutingSlip/';
-
-    // Reserved Admin identity (ONLY First Name "Admin" + Last Name "User" can log in as Admin)
-    const ADMIN_ALLOWED_FIRST_NAME = 'admin';
-    const ADMIN_ALLOWED_LAST_NAME = 'user';
-
-    function isAdminIdentity(firstName, lastName) {
-      return (
-        String(firstName || '').trim().toLowerCase() === ADMIN_ALLOWED_FIRST_NAME &&
-        String(lastName || '').trim().toLowerCase() === ADMIN_ALLOWED_LAST_NAME
-      );
-    }
-
-    // One shared PIN per PCA Region X Unit and per Provincial / Satellite Office (Hidden from UI)
-    const UNIT_ACCOUNTS = {
-      ADMIN: { id: 'ADMIN', label: 'Admin User', station: 'ALL', pin: '1234' },
-      ORM: { id: 'ORM', label: 'ORM (Office of Regional Manager)', station: 'ORM', pin: '1001' },
-      TU: { id: 'TU', label: 'TU (Technical Unit)', station: 'TU', pin: '1002' },
-      AU: { id: 'AU', label: 'AU (Administrative Unit)', station: 'AU', pin: '1003' },
-      FU: { id: 'FU', label: 'FU (Accounting Unit)', station: 'FU', pin: '1004' },
-      Disbursing: { id: 'Disbursing', label: 'Disbursing Unit', station: 'Disbursing', pin: '1005' },
-      CPRO: { id: 'CPRO', label: 'Regulatory (CPRO)', station: 'CPRO', pin: '1006' },
-      'Bukidnon Satellite Office': { id: 'Bukidnon Satellite Office', label: 'Bukidnon Satellite Office', station: 'ALL', pin: '2001' },
-      'Camiguin Satellite Office': { id: 'Camiguin Satellite Office', label: 'Camiguin Satellite Office', station: 'ALL', pin: '2002' },
-      'Lanao del Norte': { id: 'Lanao del Norte', label: 'Lanao del Norte', station: 'ALL', pin: '2003' },
-      'Misamis Oriental': { id: 'Misamis Oriental', label: 'Misamis Oriental', station: 'ALL', pin: '2004' },
-      'Misamis Occidental': { id: 'Misamis Occidental', label: 'Misamis Occidental', station: 'ALL', pin: '2005' },
-      OTHER: { id: 'OTHER', label: 'Other Region / Office', station: 'ALL', pin: '2099' },
-    };
 
     // PCA Region X Internal Units (used for routing destinations, filter pills, and roadmap)
     const UNITS = [
@@ -1522,6 +1367,7 @@
       { id: 'Lanao del Norte', name: 'Lanao del Norte', fullName: 'Lanao del Norte Provincial Office', short: 'Lanao Norte' },
       { id: 'Misamis Oriental', name: 'Misamis Oriental', fullName: 'Misamis Oriental Provincial Office', short: 'Mis. Or.' },
       { id: 'Misamis Occidental', name: 'Misamis Occidental', fullName: 'Misamis Occidental Provincial Office', short: 'Mis. Occ.' },
+      { id: '2099', name: 'Other Region / Office', fullName: 'Other Region / Office', short: 'Other Office' },
     ];
 
     // Official PCA Region X 16 Routing Actions (Exact match to ROUTING-SLIP_R10 2.pdf)
@@ -1565,6 +1411,12 @@
     let routeFormMode = 'forward'; // 'forward' | 'return'
     let isPublicTrackMode = false;
     let autoSyncIntervalId = null;
+    let autoSyncVisibilityHandler = null;
+    let routingDocumentsChannel = null;
+    let realtimeSyncTimeoutId = null;
+    let supabaseSyncPromise = null;
+    let syncQueuedDuringFlight = false;
+    let syncSessionGeneration = 0;
     let supabaseClient = null;
     let isCloudConnected = false;
     let myUnitStation = 'ALL';
@@ -1576,7 +1428,7 @@
     // 2. SAFE STORAGE, PERSISTENT SESSION & HELPER UTILITIES
     // =========================================================================
     function isCurrentUserAdmin() {
-      return Boolean(currentAuthUser && currentAuthUser.unitId === 'ADMIN');
+      return Boolean(currentAuthUser && currentAuthUser.role === 'admin');
     }
 
     function safeStorageGet(key) {
@@ -1599,50 +1451,75 @@
       try {
         if (window.localStorage) window.localStorage.removeItem(key);
       } catch (err) {
-        // Ignore sandbox restrictions
+        // Ignore storage restrictions
       }
     }
 
-    // Persistent session helpers (survives closing/X-ing browser like Facebook until explicit Logout)
-    function savePersistentAuthSession(session) {
-      const serialized = JSON.stringify(session);
-      safeStorageSet(AUTH_SESSION_KEY, serialized);
-      try {
-        document.cookie = `${AUTH_SESSION_KEY}=${encodeURIComponent(serialized)}; max-age=31536000; path=/; SameSite=Lax`;
-      } catch (err) {
-        // Ignore cookie restriction in sandboxed environments
-      }
+    function clearCachedDocumentsForStaff(staffId) {
+      if (!staffId) return;
+      safeStorageRemove(`${STORAGE_KEY}:${staffId}`);
     }
 
-    function loadPersistentAuthSession() {
+    function clearStaleStaffDocumentCaches(excludeStaffId = null) {
       try {
-        const raw = safeStorageGet(AUTH_SESSION_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (err) {
-        // Fallback to cookie
-      }
-      try {
-        const prefix = `${AUTH_SESSION_KEY}=`;
-        const parts = document.cookie ? document.cookie.split(';') : [];
-        for (let i = 0; i < parts.length; i++) {
-          const item = parts[i].trim();
-          if (item.startsWith(prefix)) {
-            return JSON.parse(decodeURIComponent(item.substring(prefix.length)));
+        if (!window.localStorage) return;
+        const prefix = `${STORAGE_KEY}:`;
+        for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+          const key = window.localStorage.key(index);
+          if (!key || !key.startsWith(prefix)) continue;
+          const staffId = key.slice(prefix.length);
+          if (excludeStaffId && staffId === excludeStaffId) continue;
+          const raw = safeStorageGet(key);
+          if (raw) {
+            try {
+              const parsed = JSON.parse(raw);
+              if (parsed?.hasUnsyncedChanges === true) continue;
+            } catch (err) {
+              // Remove malformed cache entries.
+            }
           }
+          safeStorageRemove(key);
         }
       } catch (err) {
-        // Ignore parse error
+        // Ignore storage restrictions
       }
-      return null;
     }
 
-    function clearPersistentAuthSession() {
-      safeStorageRemove(AUTH_SESSION_KEY);
-      try {
-        document.cookie = `${AUTH_SESSION_KEY}=; max-age=0; path=/; SameSite=Lax`;
-      } catch (err) {
-        // Ignore cookie restriction
+    function clearSessionSensitiveState() {
+      syncSessionGeneration += 1;
+      syncQueuedDuringFlight = false;
+      knownLatestTimestamps.clear();
+      incomingAlertDocId = null;
+      activeTrackerDocId = null;
+      activePrintDocId = null;
+      searchQuery = '';
+      selectedUnitFilter = 'ALL';
+      selectedStatusFilter = 'ALL';
+      customBgDataUrl = null;
+      currentAuthUser = null;
+      documents = [];
+
+      if (realtimeSyncTimeoutId) {
+        clearTimeout(realtimeSyncTimeoutId);
+        realtimeSyncTimeoutId = null;
       }
+
+      document.getElementById('incoming-alert-popup')?.classList.add('hidden');
+      document.getElementById('print-sheet-1')?.replaceChildren();
+      document.getElementById('print-sheet-2')?.replaceChildren();
+      document.getElementById('tracker-modal')?.querySelectorAll('[id$="-subject"], [id$="-remarks"]')
+        .forEach((element) => { element.textContent = ''; });
+      ['new-doc-modal', 'tracker-modal', 'print-modal', 'profile-modal', 'staff-admin-modal', 'delete-confirm-modal']
+        .forEach((modalId) => document.getElementById(modalId)?.classList.add('hidden'));
+
+      const newDocForm = document.getElementById('new-doc-form');
+      if (newDocForm) newDocForm.reset();
+      const routeDocumentForm = document.getElementById('route-document-form');
+      if (routeDocumentForm) routeDocumentForm.reset();
+      const headerName = document.getElementById('header-user-name');
+      const headerUnit = document.getElementById('header-user-unit');
+      if (headerName) headerName.textContent = '';
+      if (headerUnit) headerUnit.textContent = '';
     }
 
     function safeRenderIcons() {
@@ -1879,7 +1756,7 @@
 
     function showIncomingAlertPopup(doc) {
       const popup = document.getElementById('incoming-alert-popup');
-      if (!popup || !doc) return;
+      if (!popup || !doc || !canCurrentUserViewDocument(doc)) return;
       incomingAlertDocId = doc.id;
       const lastEntry = doc.history && doc.history.length ? doc.history[doc.history.length - 1] : null;
       const destUnit = getUnitInfo(doc.currentUnit);
@@ -1909,7 +1786,9 @@
           knownLatestTimestamps.set(doc.id, currUpdated);
           const normalizedCurrent = normalizeUnitId(doc.currentUnit);
           const matchesMyUnit =
-            myUnitStation === 'ALL' || normalizeUnitId(myUnitStation) === normalizedCurrent;
+            isCurrentUserAdmin()
+              ? myUnitStation === 'ALL' || normalizeUnitId(myUnitStation) === normalizedCurrent
+              : isDocumentAtCurrentUserUnit(doc);
 
           if (matchesMyUnit && doc.status !== 'COMPLETED') {
             showIncomingAlertPopup(doc);
@@ -1927,10 +1806,25 @@
         if (window.supabase && typeof window.supabase.createClient === 'function') {
           supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
             auth: {
-              persistSession: false,
-              autoRefreshToken: false,
-              detectSessionInUrl: false,
+              persistSession: true,
+              autoRefreshToken: true,
+              detectSessionInUrl: true,
             },
+          });
+          supabaseClient.auth.onAuthStateChange((event) => {
+            if (event !== 'SIGNED_OUT') return;
+            clearCachedDocumentsForStaff(currentAuthUser?.staffId);
+            if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
+            autoSyncIntervalId = null;
+            if (autoSyncVisibilityHandler) {
+              document.removeEventListener('visibilitychange', autoSyncVisibilityHandler);
+              autoSyncVisibilityHandler = null;
+            }
+            clearSessionSensitiveState();
+            if (!isPublicTrackMode) {
+              document.getElementById('login-screen')?.classList.remove('hidden');
+              renderDashboard();
+            }
           });
         }
       } catch (err) {
@@ -1939,17 +1833,22 @@
       return supabaseClient;
     }
 
-    function updateCloudStatusUI(connected) {
+    function updateCloudStatusUI(connected, detail = '') {
       isCloudConnected = connected;
       const dot = document.getElementById('db-status-dot');
       const label = document.getElementById('cloud-status-label');
+      const badge = document.getElementById('db-status-badge');
       if (!dot || !label) return;
       if (connected) {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
         label.textContent = 'Live Sync ON';
+        label.title = 'Connected to Supabase. Changes sync automatically.';
+        if (badge) badge.title = label.title;
       } else {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
         label.textContent = 'Local Mode';
+        label.title = detail || 'Supabase is unavailable. Unsaved changes remain on this screen and are not shared.';
+        if (badge) badge.title = label.title;
       }
     }
 
@@ -1987,12 +1886,17 @@
     }
 
     function loadDocumentsLocal() {
+      if (isPublicTrackMode || !currentAuthUser?.staffId) {
+        documents = [];
+        return;
+      }
+      documents = [];
       try {
-        const raw = safeStorageGet(STORAGE_KEY);
+        const raw = safeStorageGet(`${STORAGE_KEY}:${currentAuthUser.staffId}`);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            documents = parsed.map((d) => ({
+          if (parsed && parsed.unitId === currentAuthUser.unitId && Array.isArray(parsed.documents)) {
+            documents = parsed.documents.map((d) => ({
               ...d,
               currentUnit: normalizeUnitId(d.currentUnit),
             }));
@@ -2004,22 +1908,64 @@
     }
 
     function saveDocumentsLocal() {
-      safeStorageSet(STORAGE_KEY, JSON.stringify(documents));
+      if (isPublicTrackMode || !currentAuthUser?.staffId) return;
+      safeStorageSet(
+        `${STORAGE_KEY}:${currentAuthUser.staffId}`,
+        JSON.stringify({ unitId: currentAuthUser.unitId, documents: getVisibleDocuments() })
+      );
     }
 
-    async function syncFromSupabase(silent = true) {
+    function syncFromSupabase(silent = true, queueIfBusy = false) {
+      if (supabaseSyncPromise) {
+        if (queueIfBusy) syncQueuedDuringFlight = true;
+        return supabaseSyncPromise;
+      }
+
+      supabaseSyncPromise = performSupabaseSync(silent).finally(() => {
+        supabaseSyncPromise = null;
+        if (syncQueuedDuringFlight) {
+          syncQueuedDuringFlight = false;
+          void syncFromSupabase(true);
+        }
+      });
+      return supabaseSyncPromise;
+    }
+
+    async function performSupabaseSync(silent = true) {
+      const syncGeneration = syncSessionGeneration;
+      const syncStaffId = currentAuthUser?.staffId || null;
+      if (isPublicTrackMode) {
+        await handleDeepLinkTrack();
+        return true;
+      }
+
+      if (!isCurrentUserAdmin() && !currentAuthUser?.unitId) {
+        updateCloudStatusUI(false);
+        return false;
+      }
+
       const client = initSupabaseClient();
       if (!client) {
         updateCloudStatusUI(false);
         return false;
       }
+      const requestController = new AbortController();
+      const timeoutId = setTimeout(() => requestController.abort(), 10000);
       try {
-        const { data, error } = await client
-          .from(SUPABASE_TABLE)
-          .select('*')
-          .order('updated_at', { ascending: false });
+        let query = client.from(SUPABASE_TABLE).select('*');
+        if (!isCurrentUserAdmin()) {
+          query = query.eq('current_unit', normalizeUnitId(currentAuthUser.unitId));
+        }
+        query = query.abortSignal(requestController.signal);
+        const { data, error } = await query.order('updated_at', { ascending: false });
 
         if (error) throw error;
+        if (
+          syncSessionGeneration !== syncGeneration ||
+          (!isPublicTrackMode && syncStaffId !== currentAuthUser?.staffId)
+        ) {
+          return false;
+        }
 
         updateCloudStatusUI(true);
         const isFirstSync = knownLatestTimestamps.size === 0;
@@ -2029,36 +1975,57 @@
         documents = freshDocs;
         saveDocumentsLocal();
 
-        if (isPublicTrackMode) {
-          await handleDeepLinkTrack();
-        } else {
-          renderDashboard();
-          if (activeTrackerDocId) {
-            const activeDoc = documents.find((d) => d.id === activeTrackerDocId);
-            if (activeDoc) {
-              renderRoadmapOnly(activeDoc);
-            }
+        renderDashboard();
+        if (activeTrackerDocId) {
+          const activeDoc = documents.find((d) => d.id === activeTrackerDocId);
+          if (activeDoc) {
+            renderRoadmapOnly(activeDoc);
+          } else {
+            closeTrackerModal();
           }
         }
         return true;
       } catch (err) {
-        updateCloudStatusUI(false);
+        const timedOut = requestController.signal.aborted;
+        updateCloudStatusUI(
+          false,
+          timedOut
+            ? 'Supabase did not respond within 10 seconds. Check your internet connection and try again.'
+            : 'Could not sync with Supabase. Check your internet connection and database configuration.'
+        );
         if (!silent) {
-          showToast('Offline mode: changes saved locally.', 'warning');
+          showToast(
+            timedOut
+              ? 'Cloud sync timed out. The displayed records may be out of date; check your connection.'
+              : 'Could not sync with Supabase. The displayed records may be out of date.',
+            'warning'
+          );
         }
         return false;
+      } finally {
+        clearTimeout(timeoutId);
       }
     }
 
-    async function fetchSingleDocByRefFromSupabase(refNo) {
+    async function fetchSingleDocByRefFromSupabase(refNo, restrictToCurrentUnit = false) {
       const client = initSupabaseClient();
       if (!client || !refNo) return null;
+      if (restrictToCurrentUnit && !isCurrentUserAdmin() && !currentAuthUser?.unitId) return null;
       try {
-        const { data, error } = await client
-          .from(SUPABASE_TABLE)
-          .select('*')
-          .ilike('ref_no', refNo.trim())
-          .limit(1);
+        if (isPublicTrackMode) {
+          const { data, error } = await client.rpc('public_track_routing_document', {
+            p_ref_no: refNo.trim(),
+          });
+          if (error) throw error;
+          updateCloudStatusUI(true);
+          return data ? mapRowToDoc(data) : null;
+        }
+
+        let query = client.from(SUPABASE_TABLE).select('*').ilike('ref_no', refNo.trim());
+        if (restrictToCurrentUnit && !isCurrentUserAdmin()) {
+          query = query.eq('current_unit', normalizeUnitId(currentAuthUser.unitId));
+        }
+        const { data, error } = await query.limit(1);
 
         if (error) throw error;
         updateCloudStatusUI(true);
@@ -2067,37 +2034,70 @@
         }
       } catch (err) {
         updateCloudStatusUI(false);
+        showToast(`Could not load routing status: ${err.message}`, 'warning');
       }
       return null;
     }
 
     async function saveDocToSupabase(doc) {
-      saveDocumentsLocal();
       const client = initSupabaseClient();
-      if (!client) return;
+      if (!client) {
+        updateCloudStatusUI(false);
+        showToast('Cloud save failed: Supabase is unavailable. This change was not saved.', 'warning');
+        return { ok: false, error: 'Supabase is unavailable.' };
+      }
+      const requestController = new AbortController();
+      const timeoutId = setTimeout(() => requestController.abort(), 10000);
       try {
-        const { error } = await client.from(SUPABASE_TABLE).upsert(mapDocToRow(doc), { onConflict: 'id' });
+        const { error } = await client
+          .from(SUPABASE_TABLE)
+          .upsert(mapDocToRow(doc), { onConflict: 'id' })
+          .abortSignal(requestController.signal);
         if (error) throw error;
         updateCloudStatusUI(true);
+        return { ok: true };
       } catch (err) {
         updateCloudStatusUI(false);
-        showToast('Saved locally (cloud sync will retry automatically).', 'warning');
+        showToast(`Cloud save failed: ${err.message}. This change was not saved.`, 'warning');
+        return { ok: false, error: err.message };
+      } finally {
+        clearTimeout(timeoutId);
       }
     }
 
     async function deleteDocFromSupabase(docId) {
       const client = initSupabaseClient();
-      if (!client) return;
+      if (!client) {
+        updateCloudStatusUI(false);
+        showToast('Cloud delete failed: Supabase is unavailable. Nothing was deleted.', 'warning');
+        return { ok: false, error: 'Supabase is unavailable.' };
+      }
+      const requestController = new AbortController();
+      const timeoutId = setTimeout(() => requestController.abort(), 10000);
       try {
-        const { error } = await client.from(SUPABASE_TABLE).delete().eq('id', docId);
+        const { data, error } = await client
+          .from(SUPABASE_TABLE)
+          .delete()
+          .eq('id', docId)
+          .select('id')
+          .abortSignal(requestController.signal);
         if (error) throw error;
+        if (!Array.isArray(data) || data.length === 0) {
+          throw new Error('The routing slip was not deleted by the active account permissions.');
+        }
         updateCloudStatusUI(true);
+        return { ok: true };
       } catch (err) {
         updateCloudStatusUI(false);
+        showToast(`Could not delete the routing slip from Supabase: ${err.message}`, 'warning');
+        return { ok: false, error: err.message };
+      } finally {
+        clearTimeout(timeoutId);
       }
     }
 
     function startAutoSync() {
+      if (isPublicTrackMode) return;
       if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
 
       // Periodic 10-second background sync
@@ -2106,20 +2106,28 @@
       }, 10000);
 
       // Sync immediately when switching back to browser tab
-      document.addEventListener('visibilitychange', () => {
+      if (autoSyncVisibilityHandler) {
+        document.removeEventListener('visibilitychange', autoSyncVisibilityHandler);
+      }
+      autoSyncVisibilityHandler = () => {
         if (!document.hidden) {
           syncFromSupabase(true);
         }
-      });
+      };
+      document.addEventListener('visibilitychange', autoSyncVisibilityHandler);
 
       // Supabase Realtime subscription
       const client = initSupabaseClient();
-      if (client) {
+      if (client && !routingDocumentsChannel) {
         try {
-          client
+          routingDocumentsChannel = client
             .channel('public:routing_documents')
             .on('postgres_changes', { event: '*', schema: 'public', table: SUPABASE_TABLE }, () => {
-              syncFromSupabase(true);
+              if (realtimeSyncTimeoutId) clearTimeout(realtimeSyncTimeoutId);
+              realtimeSyncTimeoutId = setTimeout(() => {
+                realtimeSyncTimeoutId = null;
+                syncFromSupabase(true, true);
+              }, 250);
             })
             .subscribe();
         } catch (err) {
@@ -2206,7 +2214,7 @@
         (d) => d.refNo.toLowerCase() === trackRef.toLowerCase() || d.id === trackRef
       );
       if (!targetDoc) {
-        const liveDoc = await fetchSingleDocByRefFromSupabase(trackRef);
+        const liveDoc = await fetchSingleDocByRefFromSupabase(trackRef, true);
         if (liveDoc) {
           const existingIdx = documents.findIndex(
             (d) => d.id === liveDoc.id || d.refNo.toLowerCase() === liveDoc.refNo.toLowerCase()
@@ -2222,6 +2230,10 @@
         }
       }
       if (targetDoc) {
+        if (!canCurrentUserViewDocument(targetDoc)) {
+          showToast('This routing slip is not currently assigned to your unit.', 'warning');
+          return;
+        }
         openTrackerModal(targetDoc.id);
       } else {
         showToast(`Document "${trackRef}" was not found in the registry.`, 'warning');
@@ -2255,6 +2267,29 @@
       if (newToEl) newToEl.innerHTML = destUnitHtml;
       if (routeToEl) routeToEl.innerHTML = fromUnitHtml;
 
+      const requestedUnitEl = document.getElementById('reg-requested-unit');
+      if (requestedUnitEl) {
+        requestedUnitEl.innerHTML = `
+          <option value="">Select your unit or provincial office...</option>
+          ${fromUnitHtml}
+        `;
+      }
+      const signupPinUnitEl = document.getElementById('staff-unit-pin-unit');
+      if (signupPinUnitEl) {
+        signupPinUnitEl.innerHTML = `
+          <option value="">Choose unit/province...</option>
+          <option value="ADMIN">System Admin</option>
+          ${fromUnitHtml}
+        `;
+      }
+      const provisionUnitEl = document.getElementById('staff-provision-unit');
+      if (provisionUnitEl) {
+        provisionUnitEl.innerHTML = `
+          <option value="">Choose unit/province...</option>
+          ${fromUnitHtml}
+        `;
+      }
+
       const actionHtml = ACTION_LIST.map(
         (a) => `<option value="${a.no}">${a.no}. ${escapeHtml(a.text)}</option>`
       ).join('');
@@ -2273,8 +2308,35 @@
       }
     }
 
+    function isDocumentAtCurrentUserUnit(doc) {
+      return Boolean(
+        currentAuthUser?.unitId &&
+          normalizeUnitId(doc?.currentUnit) === normalizeUnitId(currentAuthUser.unitId)
+      );
+    }
+
+    function canCurrentUserViewDocument(doc) {
+      if (!doc) return false;
+      if (isCurrentUserAdmin()) return true;
+      if (isPublicTrackMode) {
+        const trackRef = getTrackRefFromUrl().toLowerCase();
+        return Boolean(trackRef && (doc.refNo?.toLowerCase() === trackRef || doc.id === trackRef));
+      }
+      return isDocumentAtCurrentUserUnit(doc);
+    }
+
+    function canCurrentUserEditDocument(doc) {
+      return Boolean(
+        !isPublicTrackMode && (isCurrentUserAdmin() || isDocumentAtCurrentUserUnit(doc))
+      );
+    }
+
+    function getVisibleDocuments() {
+      return isCurrentUserAdmin() ? documents : documents.filter(canCurrentUserViewDocument);
+    }
+
     function getFilteredDocuments() {
-      return documents.filter((doc) => {
+      return getVisibleDocuments().filter((doc) => {
         const normalizedCurr = normalizeUnitId(doc.currentUnit);
         const arta = getDocArtaStatus(doc);
 
@@ -2306,11 +2368,12 @@
     }
 
     function renderKPIs() {
-      const total = documents.length;
-      const active = documents.filter((d) => d.status === 'IN_PROGRESS').length;
-      const returned = documents.filter((d) => d.status === 'RETURNED').length;
-      const completed = documents.filter((d) => d.status === 'COMPLETED').length;
-      const overdueDocs = documents.filter((d) => getDocArtaStatus(d).isOverdue);
+      const visibleDocs = getVisibleDocuments();
+      const total = visibleDocs.length;
+      const active = visibleDocs.filter((d) => d.status === 'IN_PROGRESS').length;
+      const returned = visibleDocs.filter((d) => d.status === 'RETURNED').length;
+      const completed = visibleDocs.filter((d) => d.status === 'COMPLETED').length;
+      const overdueDocs = visibleDocs.filter((d) => getDocArtaStatus(d).isOverdue);
 
       document.getElementById('kpi-total').textContent = total;
       document.getElementById('kpi-active').textContent = active;
@@ -2334,7 +2397,24 @@
       const container = document.getElementById('unit-filter-pills');
       if (!container) return;
 
-      const activeTotal = documents.filter((d) => d.status !== 'COMPLETED').length;
+      const visibleDocs = getVisibleDocuments();
+      if (!isCurrentUserAdmin()) {
+        if (!currentAuthUser) {
+          container.innerHTML = '';
+          return;
+        }
+        const unitInfo = getUnitInfo(currentAuthUser.unitId);
+        const activeTotal = visibleDocs.filter((d) => d.status !== 'COMPLETED').length;
+        container.innerHTML = `
+          <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border bg-[#14532d] text-white border-[#14532d]">
+            <span>My Unit: ${escapeHtml(unitInfo.name)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20 text-white">${activeTotal}</span>
+          </span>
+        `;
+        return;
+      }
+
+      const activeTotal = visibleDocs.filter((d) => d.status !== 'COMPLETED').length;
       const allActiveClass =
         selectedUnitFilter === 'ALL'
           ? 'bg-[#14532d] text-white border-[#14532d] shadow-xs'
@@ -2352,7 +2432,7 @@
       `;
 
       UNITS.forEach((u) => {
-        const count = documents.filter(
+        const count = visibleDocs.filter(
           (d) => d.status !== 'COMPLETED' && normalizeUnitId(d.currentUnit) === u.id
         ).length;
         const isSelected = selectedUnitFilter === u.id;
@@ -2803,6 +2883,17 @@
     function openTrackerModal(docId) {
       const doc = documents.find((d) => d.id === docId);
       if (!doc) return;
+      if (!canCurrentUserViewDocument(doc)) {
+        if (isPublicTrackMode) {
+          document.getElementById('tracker-modal')?.classList.add('hidden');
+        } else {
+          closeTrackerModal();
+        }
+        if (!isPublicTrackMode) {
+          showToast('This routing slip is not currently assigned to your unit.', 'warning');
+        }
+        return;
+      }
       activeTrackerDocId = doc.id;
       selectedAuditStationIndex = null;
 
@@ -3069,20 +3160,21 @@
 
         const sel1 = document.getElementById('batch-select-doc-1');
         const sel2 = document.getElementById('batch-select-doc-2');
-        const optionsHtml = documents
+        const visibleDocs = getVisibleDocuments();
+        const optionsHtml = visibleDocs
           .map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.refNo)} — ${escapeHtml(d.subject.slice(0, 42))}</option>`)
           .join('');
         sel1.innerHTML = optionsHtml;
         sel2.innerHTML = optionsHtml;
 
-        if (activePrintDocId) sel1.value = activePrintDocId;
-        if (documents.length > 1) {
-          const secondDoc = documents.find((d) => d.id !== sel1.value) || documents[0];
+        if (visibleDocs.some((d) => d.id === activePrintDocId)) sel1.value = activePrintDocId;
+        if (visibleDocs.length > 1) {
+          const secondDoc = visibleDocs.find((d) => d.id !== sel1.value) || visibleDocs[0];
           sel2.value = secondDoc.id;
         }
 
-        const d1 = documents.find((d) => d.id === sel1.value) || documents[0];
-        const d2 = documents.find((d) => d.id === sel2.value) || documents[0];
+        const d1 = visibleDocs.find((d) => d.id === sel1.value) || visibleDocs[0];
+        const d2 = visibleDocs.find((d) => d.id === sel2.value) || visibleDocs[0];
         if (d1) renderRoutingSlipSheet(document.getElementById('print-sheet-1'), d1, 'qr-canvas-1');
         if (d2) renderRoutingSlipSheet(document.getElementById('print-sheet-2'), d2, 'qr-canvas-2');
       } else {
@@ -3095,20 +3187,32 @@
         printLabel.textContent = 'Print Half A4';
         hint.innerHTML = `<i data-lucide="scissors" class="w-3.5 h-3.5 text-slate-500"></i><span>Formatted for <strong>Half A4 Bond Paper</strong> (210mm &times; 148mm) with its own unique QR code. Enable "Background graphics" when printing.</span>`;
 
-        const doc = documents.find((d) => d.id === activePrintDocId) || documents[0];
+        const doc = getVisibleDocuments().find((d) => d.id === activePrintDocId) || getVisibleDocuments()[0];
         if (doc) renderRoutingSlipSheet(document.getElementById('print-sheet-1'), doc, 'qr-canvas-1');
       }
       safeRenderIcons();
     }
 
-    function openPrintModal(docId, startInBatch = false) {
-      if (documents.length === 0) {
+    function openPrintModal(docId, startInBatch = false, allowNewSlipPreview = false) {
+      const visibleDocs = getVisibleDocuments();
+      const requestedDoc = documents.find((doc) => doc.id === docId);
+      if (
+        docId &&
+        (!requestedDoc || (!canCurrentUserViewDocument(requestedDoc) && !allowNewSlipPreview))
+      ) {
+        showToast('This routing slip is not currently assigned to your unit.', 'warning');
+        return;
+      }
+      if (visibleDocs.length === 0 && !allowNewSlipPreview) {
         showToast('Create at least one routing slip first before printing.', 'warning');
         return;
       }
-      activePrintDocId = docId || documents[0].id;
+      activePrintDocId = docId || visibleDocs[0]?.id || null;
       document.getElementById('print-modal').classList.remove('hidden');
       setPrintModalMode(startInBatch ? 'batch' : 'single');
+      if (allowNewSlipPreview && requestedDoc) {
+        renderRoutingSlipSheet(document.getElementById('print-sheet-1'), requestedDoc, 'qr-canvas-1');
+      }
     }
 
     // =========================================================================
@@ -3226,19 +3330,30 @@
       // New Routing Slip Modal
       const newModal = document.getElementById('new-doc-modal');
       const openNewModal = () => {
+        if (!currentAuthUser || isPublicTrackMode) return;
         document.getElementById('new-ref-no').value = generateNextRefNo();
         document.getElementById('new-priority').value = 'REGULAR';
         document.getElementById('new-subject').value = '';
 
-        const defaultFrom =
-          currentAuthUser && currentAuthUser.unitId && currentAuthUser.unitId !== 'ADMIN' && currentAuthUser.unitId !== 'OTHER'
-            ? currentAuthUser.unitId
-            : 'AU';
         const fromSelect = document.getElementById('new-from-unit');
-        if (fromSelect && Array.from(fromSelect.options).some((opt) => opt.value === defaultFrom)) {
+        const isAdmin = isCurrentUserAdmin();
+        const defaultFrom =
+          currentAuthUser && currentAuthUser.unitId && !isAdmin
+            ? normalizeUnitId(currentAuthUser.unitId)
+            : 'AU';
+        if (fromSelect && !isAdmin && currentAuthUser) {
+          if (!Array.from(fromSelect.options).some((opt) => normalizeUnitId(opt.value) === defaultFrom)) {
+            fromSelect.add(new Option(currentAuthUser.label || defaultFrom, defaultFrom));
+          }
           fromSelect.value = defaultFrom;
+          fromSelect.disabled = true;
         } else if (fromSelect) {
-          fromSelect.value = 'AU';
+          fromSelect.disabled = false;
+          if (Array.from(fromSelect.options).some((opt) => opt.value === defaultFrom)) {
+            fromSelect.value = defaultFrom;
+          } else {
+            fromSelect.value = 'AU';
+          }
         }
 
         document.getElementById('new-to-unit').value = defaultFrom === 'ORM' ? 'TU' : 'ORM';
@@ -3259,6 +3374,10 @@
       // Submit Create New Routing Slip
       document.getElementById('new-doc-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!currentAuthUser || isPublicTrackMode) {
+          showToast('Sign in before creating a routing slip.', 'warning');
+          return;
+        }
         const refNo = document.getElementById('new-ref-no').value.trim() || generateNextRefNo();
         const priority = document.getElementById('new-priority').value || 'REGULAR';
         const subject = document.getElementById('new-subject').value.trim();
@@ -3270,6 +3389,13 @@
         const remarks = document.getElementById('new-remarks').value.trim();
 
         if (!subject || !sender) return;
+        if (
+          !isCurrentUserAdmin() &&
+          normalizeUnitId(fromUnit) !== normalizeUnitId(currentAuthUser?.unitId)
+        ) {
+          showToast('You can only create a routing slip from your assigned unit.', 'warning');
+          return;
+        }
 
         const nowIso = new Date().toISOString();
         const newDoc = {
@@ -3296,14 +3422,15 @@
           ],
         };
 
+        const saveResult = await saveDocToSupabase(newDoc);
+        if (!saveResult?.ok) return;
         knownLatestTimestamps.set(newDoc.id, nowIso);
         documents.unshift(newDoc);
         saveDocumentsLocal();
         closeNewModal();
         renderDashboard();
         showToast(`Created ${refNo} — opening print preview!`);
-        openPrintModal(newDoc.id, false);
-        await saveDocToSupabase(newDoc);
+        openPrintModal(newDoc.id, false, true);
       });
 
       // Tracker Modal Close & Refresh
@@ -3329,6 +3456,11 @@
         e.preventDefault();
         const doc = documents.find((d) => d.id === activeTrackerDocId);
         if (!doc) return;
+        if (!canCurrentUserEditDocument(doc)) {
+          closeTrackerModal();
+          showToast('You can only route documents currently assigned to your unit.', 'warning');
+          return;
+        }
 
         const isReturn = routeFormMode === 'return';
         const returnReason = isReturn ? document.getElementById('route-return-reason').value : '';
@@ -3352,8 +3484,9 @@
         const parsedTs = new Date(`${dateVal}T${timeVal}`);
         const timestamp = isNaN(parsedTs.getTime()) ? new Date().toISOString() : parsedTs.toISOString();
 
-        doc.history = Array.isArray(doc.history) ? doc.history : [];
-        doc.history.push({
+        const updatedDoc = JSON.parse(JSON.stringify(doc));
+        updatedDoc.history = Array.isArray(updatedDoc.history) ? updatedDoc.history : [];
+        updatedDoc.history.push({
           timestamp,
           fromUnit,
           toUnit,
@@ -3365,16 +3498,19 @@
           returnReason,
         });
 
-        doc.currentUnit = toUnit;
-        doc.updatedAt = timestamp;
+        updatedDoc.currentUnit = toUnit;
+        updatedDoc.updatedAt = timestamp;
         if (markCompleted) {
-          doc.status = 'COMPLETED';
+          updatedDoc.status = 'COMPLETED';
         } else if (isReturn) {
-          doc.status = 'RETURNED';
+          updatedDoc.status = 'RETURNED';
         } else {
-          doc.status = 'IN_PROGRESS';
+          updatedDoc.status = 'IN_PROGRESS';
         }
 
+        const saveResult = await saveDocToSupabase(updatedDoc);
+        if (!saveResult?.ok) return;
+        Object.assign(doc, updatedDoc);
         knownLatestTimestamps.set(doc.id, doc.updatedAt);
         saveDocumentsLocal();
         renderDashboard();
@@ -3386,21 +3522,40 @@
             ? `Marked ${doc.refNo} as Completed / Filed.`
             : `Routed ${doc.refNo} to ${getUnitInfo(toUnit).name}.`
         );
-        await saveDocToSupabase(doc);
       });
 
       // Reopen Completed Document
       document.getElementById('btn-reopen-doc')?.addEventListener('click', async () => {
         const doc = documents.find((d) => d.id === activeTrackerDocId);
         if (!doc) return;
-        doc.status = 'IN_PROGRESS';
-        doc.updatedAt = new Date().toISOString();
+        if (!canCurrentUserEditDocument(doc)) {
+          closeTrackerModal();
+          showToast('You can only reopen documents currently assigned to your unit.', 'warning');
+          return;
+        }
+        const reopenedAt = new Date().toISOString();
+        const updatedDoc = JSON.parse(JSON.stringify(doc));
+        updatedDoc.history = Array.isArray(updatedDoc.history) ? updatedDoc.history : [];
+        updatedDoc.history.push({
+          timestamp: reopenedAt,
+          fromUnit: normalizeUnitId(updatedDoc.currentUnit),
+          toUnit: normalizeUnitId(updatedDoc.currentUnit),
+          sender: currentAuthUser.fullName,
+          recipient: '',
+          actionNo: 11,
+          remarks: 'Reopened for further routing.',
+          isReturn: false,
+        });
+        updatedDoc.status = 'IN_PROGRESS';
+        updatedDoc.updatedAt = reopenedAt;
+        const saveResult = await saveDocToSupabase(updatedDoc);
+        if (!saveResult?.ok) return;
+        Object.assign(doc, updatedDoc);
         knownLatestTimestamps.set(doc.id, doc.updatedAt);
         saveDocumentsLocal();
         renderDashboard();
         openTrackerModal(doc.id);
         showToast(`Reopened ${doc.refNo} for further routing.`);
-        await saveDocToSupabase(doc);
       });
 
       // Admin-Only Delete Document Modal
@@ -3421,13 +3576,14 @@
       document.getElementById('btn-proceed-delete')?.addEventListener('click', async () => {
         if (!isCurrentUserAdmin() || !activeTrackerDocId) return;
         const targetId = activeTrackerDocId;
+        const deleteResult = await deleteDocFromSupabase(targetId);
+        if (!deleteResult?.ok) return;
         documents = documents.filter((d) => d.id !== targetId);
         saveDocumentsLocal();
         closeDelModal();
         closeTrackerModal();
         renderDashboard();
         showToast('Routing slip deleted.');
-        await deleteDocFromSupabase(targetId);
       });
 
       // Print Modal Controls
@@ -3438,11 +3594,11 @@
       document.getElementById('btn-mode-batch-print')?.addEventListener('click', () => setPrintModalMode('batch'));
 
       document.getElementById('batch-select-doc-1')?.addEventListener('change', (e) => {
-        const d1 = documents.find((d) => d.id === e.target.value);
+        const d1 = getVisibleDocuments().find((d) => d.id === e.target.value);
         if (d1) renderRoutingSlipSheet(document.getElementById('print-sheet-1'), d1, 'qr-canvas-1');
       });
       document.getElementById('batch-select-doc-2')?.addEventListener('change', (e) => {
-        const d2 = documents.find((d) => d.id === e.target.value);
+        const d2 = getVisibleDocuments().find((d) => d.id === e.target.value);
         if (d2) renderRoutingSlipSheet(document.getElementById('print-sheet-2'), d2, 'qr-canvas-2');
       });
 
@@ -3476,89 +3632,55 @@
     }
 
     // =========================================================================
-    // 11. AUTHENTICATION, STAFF REGISTRATION & PERSISTENT SESSION
+    // 11. SUPABASE AUTHENTICATION & STAFF ACCESS
     // =========================================================================
-    function getRegisteredStaffList() {
-      try {
-        const raw = safeStorageGet(REGISTERED_USERS_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            return parsed.filter(
-              (s) => s.unitId !== 'ADMIN' && !isAdminIdentity(s.firstName, s.lastName)
-            );
-          }
-        }
-      } catch (err) {
-        // Ignore parse error
+    async function deriveStaffAuthPassword(email, pin) {
+      if (!globalThis.crypto?.subtle || !globalThis.TextEncoder) {
+        throw new Error('Secure sign-in is unavailable in this browser. Open the app over HTTPS or localhost.');
       }
-      return [];
+      const input = `pca-r10-unit-pin-v1:${email.trim().toLowerCase()}:${pin}`;
+      const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+      return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
     }
 
-    function saveRegisteredStaffList(list) {
-      const sanitized = (list || []).filter(
-        (s) => s.unitId !== 'ADMIN' && !isAdminIdentity(s.firstName, s.lastName)
-      );
-      safeStorageSet(REGISTERED_USERS_KEY, JSON.stringify(sanitized));
+    async function fetchStaffProfile(userId) {
+      const client = initSupabaseClient();
+      if (!client) throw new Error('Supabase Auth is unavailable. Check your connection and configuration.');
+      const { data, error } = await client
+        .from(SUPABASE_PROFILES_TABLE)
+        .select('user_id, email, first_name, last_name, unit_id, role, is_active')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw new Error(`Could not load your staff profile: ${error.message}`);
+      if (!data) throw new Error('No staff profile is linked to this account. Contact the Admin.');
+      return data;
     }
 
-    function getStaffIdentityKey(staff) {
-      return JSON.stringify(
-        [staff.unitId, staff.firstName, staff.lastName].map((value) =>
-          String(value || '').trim().toLowerCase()
-        )
-      );
-    }
-
-    function isRegisteredStaffDisabled(staff) {
-      const identityKey = getStaffIdentityKey(staff);
-      return getRegisteredStaffList().some(
-        (registeredStaff) => registeredStaff.isDisabled && getStaffIdentityKey(registeredStaff) === identityKey
-      );
-    }
-
-    function isRegisteredStaff(staff) {
-      const identityKey = getStaffIdentityKey(staff);
-      return getRegisteredStaffList().some(
-        (registeredStaff) => !registeredStaff.isDisabled && getStaffIdentityKey(registeredStaff) === identityKey
-      );
-    }
-
-    function upsertRegisteredStaff(entry) {
-      if (entry.unitId === 'ADMIN' || isAdminIdentity(entry.firstName, entry.lastName)) return;
-      const list = getRegisteredStaffList();
-      const idx = list.findIndex(
-        (item) =>
-          item.firstName.toLowerCase() === entry.firstName.toLowerCase() &&
-          item.lastName.toLowerCase() === entry.lastName.toLowerCase() &&
-          item.unitId.toLowerCase() === entry.unitId.toLowerCase()
-      );
-      if (idx >= 0) {
-        list[idx] = { ...list[idx], ...entry };
-      } else {
-        list.unshift(entry);
+    function makeCurrentUser(authUser, profile) {
+      if (!profile.is_active || !profile.unit_id) {
+        throw new Error('Your account is awaiting Admin approval and unit assignment.');
       }
-      saveRegisteredStaffList(list);
-    }
-
-    function resolveOfficeSelection(selectVal, customVal) {
-      if (selectVal === 'OTHER') {
-        const customName = (customVal || '').trim() || 'Other Region / Office';
-        return {
-          selectKey: 'OTHER',
-          unitId: customName,
-          label: customName,
-          station: 'ALL',
-          pin: UNIT_ACCOUNTS.OTHER.pin,
-        };
+      if (profile.role === 'admin' && profile.unit_id !== 'ADMIN') {
+        throw new Error('This Admin profile is not configured correctly. Contact the system owner.');
       }
-      const acc = UNIT_ACCOUNTS[selectVal] || UNIT_ACCOUNTS.AU;
+      if (profile.role !== 'admin' && profile.unit_id === 'ADMIN') {
+        throw new Error('This staff profile is not configured correctly. Contact the Admin.');
+      }
+
+      const unitInfo =
+        profile.role === 'admin'
+          ? { id: 'ADMIN', name: 'Admin User', fullName: 'Admin User', short: 'Admin', color: 'slate' }
+          : getUnitInfo(profile.unit_id);
       return {
-        selectKey: acc.id,
-        unitId: acc.id,
-        label: acc.label,
-        station: acc.station,
-        pin: acc.pin,
+        staffId: authUser.id,
+        email: authUser.email || profile.email,
+        unitId: profile.unit_id,
+        role: profile.role,
+        firstName: profile.first_name,
+        lastName: profile.last_name,
+        fullName: [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.email,
+        label: unitInfo.name,
+        station: profile.role === 'admin' ? 'ALL' : profile.unit_id,
       };
     }
 
@@ -3566,145 +3688,111 @@
       currentAuthUser = session;
       const loginScreen = document.getElementById('login-screen');
       if (loginScreen) loginScreen.classList.add('hidden');
-
-      const displayFullName =
-        session.fullName || [session.firstName, session.lastName].filter(Boolean).join(' ') || 'Staff';
-      currentAuthUser.fullName = displayFullName;
+      selectedUnitFilter = 'ALL';
 
       const nameEl = document.getElementById('header-user-name');
       const unitEl = document.getElementById('header-user-unit');
-      if (nameEl) nameEl.textContent = displayFullName;
+      if (nameEl) nameEl.textContent = session.fullName;
       if (unitEl) unitEl.textContent = session.label;
       document.getElementById('btn-manage-staff')?.classList.toggle('hidden', !isCurrentUserAdmin());
 
-      // Sync incoming alert station to logged-in unit automatically
       myUnitStation = session.station || 'ALL';
       safeStorageSet(MY_UNIT_KEY, myUnitStation);
       const stationSelect = document.getElementById('my-unit-station');
-      if (stationSelect) stationSelect.value = myUnitStation;
+      if (stationSelect) {
+        stationSelect.value = myUnitStation;
+        stationSelect.disabled = !isCurrentUserAdmin();
+      }
     }
 
-    async function completeUserSignIn(session) {
-      savePersistentAuthSession(session);
-      applyLoggedInUserUI(session);
+    async function completeUserSignIn(authUser, profile) {
+      currentAuthUser = makeCurrentUser(authUser, profile);
+      syncSessionGeneration += 1;
+      clearStaleStaffDocumentCaches(currentAuthUser.staffId);
+      loadDocumentsLocal();
+      applyLoggedInUserUI(currentAuthUser);
       renderDashboard();
       await syncFromSupabase(true);
       startAutoSync();
-      showToast(`Welcome, ${session.fullName} (${session.label})!`);
+      showToast(`Welcome, ${currentAuthUser.fullName} (${currentAuthUser.label})!`);
 
       const scannedRef = getTrackRefFromUrl();
-      if (scannedRef) {
-        await openScannedDocForLoggedInUser(scannedRef);
-      }
+      if (scannedRef) await openScannedDocForLoggedInUser(scannedRef);
     }
 
-    function populateSignInFromStaff(staff) {
-      const unitSelect = document.getElementById('login-unit-select');
-      const customWrap = document.getElementById('login-custom-office-wrap');
-      const customInput = document.getElementById('login-custom-office');
-      const firstInput = document.getElementById('login-first-name');
-      const lastInput = document.getElementById('login-last-name');
-      const pinInput = document.getElementById('login-pin-input');
-
-      if (unitSelect) {
-        unitSelect.value = staff.selectKey || 'AU';
-        if (staff.selectKey === 'OTHER') {
-          customWrap?.classList.remove('hidden');
-          if (customInput) customInput.value = staff.unitId || '';
-        } else {
-          customWrap?.classList.add('hidden');
-        }
-      }
-      if (firstInput) firstInput.value = staff.firstName || '';
-      if (lastInput) lastInput.value = staff.lastName || '';
-      if (pinInput) {
-        pinInput.value = '';
-        pinInput.focus();
-      }
-    }
-
-    function renderSavedStaffChips() {
-      const section = document.getElementById('saved-accounts-section');
-      const listEl = document.getElementById('saved-accounts-list');
-      if (!section || !listEl) return;
-
-      const staffList = getRegisteredStaffList().filter((staff) => !staff.isDisabled);
-      if (staffList.length === 0) {
-        section.classList.add('hidden');
-        listEl.innerHTML = '';
-        return;
-      }
-
-      section.classList.remove('hidden');
-      listEl.innerHTML = staffList
-        .map(
-          (st, index) => `
-          <button
-            type="button"
-            data-staff-idx="${index}"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-[#14532d] border border-emerald-200 transition cursor-pointer"
-          >
-            <i data-lucide="user" class="w-3 h-3 text-emerald-700"></i>
-            <span>${escapeHtml(st.fullName)}</span>
-            <span class="text-[9px] text-emerald-700/80">(${escapeHtml(st.unitId)})</span>
-          </button>
-        `
-        )
-        .join('');
-
-      listEl.querySelectorAll('[data-staff-idx]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const idx = Number(btn.getAttribute('data-staff-idx'));
-          const staff = staffList[idx];
-          if (staff) populateSignInFromStaff(staff);
-        });
-      });
-
+    function showAuthError(errorId, message) {
+      const textEl = document.getElementById(errorId === 'login-error-msg' ? 'login-error-text' : 'register-error-text');
+      const box = document.getElementById(errorId);
+      if (textEl) textEl.textContent = message;
+      box?.classList.remove('hidden');
       safeRenderIcons();
     }
 
-    function renderAdminStaffList() {
+    async function renderAdminStaffList() {
       const listEl = document.getElementById('staff-admin-list');
-      if (!listEl) return;
+      const client = initSupabaseClient();
+      if (!listEl || !client) return;
+      listEl.innerHTML = '<p class="text-sm text-slate-500 text-center py-8">Loading staff accounts...</p>';
 
-      const staffList = getRegisteredStaffList();
-      if (staffList.length === 0) {
-        listEl.innerHTML = '<p class="text-sm text-slate-500 text-center py-8">No registered staff profiles in this browser.</p>';
+      const { data, error } = await client
+        .from(SUPABASE_PROFILES_TABLE)
+        .select('user_id, email, first_name, last_name, unit_id, requested_unit_id, role, is_active, created_at')
+        .order('created_at', { ascending: false });
+      if (error) {
+        listEl.innerHTML = '';
+        showToast(`Could not load staff accounts: ${error.message}`, 'warning');
+        return;
+      }
+      if (!data || data.length === 0) {
+        listEl.innerHTML = '<p class="text-sm text-slate-500 text-center py-8">No staff accounts found.</p>';
         return;
       }
 
-      listEl.innerHTML = staffList
-        .map((staff) => {
-          const identityKey = getStaffIdentityKey(staff);
-          const isDisabled = Boolean(staff.isDisabled);
-          const name = staff.fullName || [staff.firstName, staff.lastName].filter(Boolean).join(' ');
+      const knownUnits = [
+        ...UNITS.map((unit) => ({ id: unit.id, name: unit.name })),
+        ...PROVINCIAL_OFFICES.map((unit) => ({ id: unit.id, name: unit.name })),
+      ];
+      listEl.innerHTML = data
+        .map((profile) => {
+          const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.email;
+          const isAdminProfile = profile.role === 'admin';
+          const status = !profile.unit_id
+            ? 'Pending unit assignment'
+            : profile.is_active
+              ? 'Active'
+              : 'Disabled';
+          const units = [...knownUnits];
+          if (profile.unit_id && profile.unit_id !== 'ADMIN' && !units.some((unit) => unit.id === profile.unit_id)) {
+            units.push({ id: profile.unit_id, name: profile.unit_id });
+          }
+          const options = [
+            '<option value="">Choose assigned unit...</option>',
+            ...units.map(
+              (unit) =>
+                `<option value="${escapeHtml(unit.id)}" ${profile.unit_id === unit.id || (!profile.unit_id && profile.requested_unit_id === unit.id) ? 'selected' : ''}>${escapeHtml(unit.name)}</option>`
+            ),
+          ].join('');
           return `
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
-              <div class="min-w-0">
-                <p class="text-sm font-bold text-slate-800">${escapeHtml(name)}</p>
-                <p class="text-xs text-slate-500">${escapeHtml(staff.label || staff.unitId)}</p>
-                <span class="inline-flex mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isDisabled ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
-                  ${isDisabled ? 'Disabled on this browser' : 'Enabled'}
-                </span>
+            <div data-profile-card="${escapeHtml(profile.user_id)}" class="rounded-xl border border-slate-200 px-4 py-3 space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-slate-800">${escapeHtml(name)}</p>
+                  <p class="text-xs text-slate-500">${escapeHtml(profile.email || '')}</p>
+                  <span class="inline-flex mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${profile.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${escapeHtml(status)}</span>
+                  ${profile.requested_unit_id ? `<p class="mt-1 text-xs text-slate-600">Requested: <strong>${escapeHtml(getUnitInfo(profile.requested_unit_id).fullName)}</strong></p>` : ''}
+                </div>
+                ${isAdminProfile ? '<span class="text-xs font-semibold text-slate-500">Administrator</span>' : ''}
               </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  data-staff-action="toggle"
-                  data-staff-key="${escapeHtml(identityKey)}"
-                  class="px-3 py-1.5 rounded-lg text-xs font-semibold ${isDisabled ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'bg-amber-50 text-amber-900 hover:bg-amber-100'} transition cursor-pointer"
-                >
-                  ${isDisabled ? 'Enable' : 'Disable'}
-                </button>
-                <button
-                  type="button"
-                  data-staff-action="remove"
-                  data-staff-key="${escapeHtml(identityKey)}"
-                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition cursor-pointer"
-                >
-                  Remove
-                </button>
-              </div>
+              ${
+                isAdminProfile
+                  ? ''
+                  : `<div class="flex flex-col sm:flex-row gap-2">
+                      <select data-profile-unit class="min-w-0 flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">${options}</select>
+                      <button type="button" data-profile-action="save-unit" class="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 hover:bg-emerald-100">Save &amp; Approve</button>
+                      <button type="button" data-profile-action="toggle" class="px-3 py-2 rounded-lg text-xs font-semibold ${profile.is_active ? 'bg-amber-50 text-amber-900 hover:bg-amber-100' : 'bg-sky-50 text-sky-800 hover:bg-sky-100'}">${profile.is_active ? 'Disable' : 'Enable'}</button>
+                      <button type="button" data-profile-action="remove" class="px-3 py-2 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Remove access</button>
+                    </div>`
+              }
             </div>
           `;
         })
@@ -3720,203 +3808,107 @@
       const showAuthTab = (tab) => {
         document.getElementById('login-error-msg')?.classList.add('hidden');
         document.getElementById('register-error-msg')?.classList.add('hidden');
-        if (tab === 'register') {
-          tabRegister.className = 'flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow-xs transition cursor-pointer';
-          tabSignIn.className = 'flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold text-emerald-100 hover:bg-white/10 transition cursor-pointer';
-          panelSignIn?.classList.add('hidden');
-          formRegister?.classList.remove('hidden');
-        } else {
-          tabSignIn.className = 'flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow-xs transition cursor-pointer';
-          tabRegister.className = 'flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold text-emerald-100 hover:bg-white/10 transition cursor-pointer';
-          formRegister?.classList.add('hidden');
-          panelSignIn?.classList.remove('hidden');
-        }
+        const registering = tab === 'register';
+        tabRegister.className = `flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold ${registering ? 'bg-amber-400 text-slate-950 shadow-xs' : 'text-emerald-100 hover:bg-white/10'} transition cursor-pointer`;
+        tabSignIn.className = `flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold ${registering ? 'text-emerald-100 hover:bg-white/10' : 'bg-amber-400 text-slate-950 shadow-xs'} transition cursor-pointer`;
+        panelSignIn?.classList.toggle('hidden', registering);
+        formRegister?.classList.toggle('hidden', !registering);
         safeRenderIcons();
       };
 
       tabSignIn?.addEventListener('click', () => showAuthTab('signin'));
       tabRegister?.addEventListener('click', () => showAuthTab('register'));
 
-      // Toggle custom office input on Sign In & Register
-      const loginUnitSel = document.getElementById('login-unit-select');
-      const loginCustomWrap = document.getElementById('login-custom-office-wrap');
-      loginUnitSel?.addEventListener('change', (e) => {
-        if (e.target.value === 'OTHER') loginCustomWrap?.classList.remove('hidden');
-        else loginCustomWrap?.classList.add('hidden');
-      });
+      document.getElementById('unit-login-form')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        document.getElementById('login-error-msg')?.classList.add('hidden');
+        const enteredName = document.getElementById('login-staff-name').value.trim().replace(/\s+/g, ' ').toLowerCase();
+        const password = document.getElementById('login-unit-pin').value;
+        const client = initSupabaseClient();
+        if (!client) {
+          showAuthError('login-error-msg', 'Supabase Auth is unavailable. Check your connection and configuration.');
+          return;
+        }
 
-      const regUnitSel = document.getElementById('reg-unit-select');
-      const regCustomWrap = document.getElementById('reg-custom-office-wrap');
-      regUnitSel?.addEventListener('change', (e) => {
-        if (e.target.value === 'OTHER') regCustomWrap?.classList.remove('hidden');
-        else regCustomWrap?.classList.add('hidden');
-      });
-
-      // Toggle PIN visibility
-      const pinInput = document.getElementById('login-pin-input');
-      document.getElementById('btn-toggle-pin-visibility')?.addEventListener('click', () => {
-        if (!pinInput) return;
-        const isPwd = pinInput.type === 'password';
-        pinInput.type = isPwd ? 'text' : 'password';
-        const icon = document.getElementById('icon-pin-eye');
-        if (icon) icon.setAttribute('data-lucide', isPwd ? 'eye-off' : 'eye');
-        safeRenderIcons();
-      });
-
-      // 1. Sign-In Form Submit (Async so await completeUserSignIn is completely valid!)
-      document.getElementById('unit-login-form')?.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const selectVal = document.getElementById('login-unit-select').value;
-        const customOffice = document.getElementById('login-custom-office').value;
-        const firstName = document.getElementById('login-first-name').value.trim();
-        const lastName = document.getElementById('login-last-name').value.trim();
-        const enteredPin = document.getElementById('login-pin-input').value.trim();
-        const errBox = document.getElementById('login-error-msg');
-        const errText = document.getElementById('login-error-text');
-
-        if (!firstName || !lastName || !enteredPin) return;
-
-        // Strict Admin Sign-In: ONLY allowed if Name is "Admin User" AND Admin PIN matches
-        const adminAcc = UNIT_ACCOUNTS.ADMIN;
-        const isAdminName = isAdminIdentity(firstName, lastName);
-
-        if (enteredPin === adminAcc.pin) {
-          if (!isAdminName) {
-            if (errText) {
-              errText.textContent = 'Invalid Unit/Province PIN. Please ask your System Admin.';
-            }
-            errBox?.classList.remove('hidden');
-            pinInput.value = '';
-            pinInput.focus();
-            safeRenderIcons();
-            return;
-          }
-          errBox?.classList.add('hidden');
-          await completeUserSignIn({
-            selectKey: 'ADMIN',
-            unitId: 'ADMIN',
-            firstName: 'Admin',
-            lastName: 'User',
-            fullName: 'Admin User',
-            label: 'Admin User',
-            station: adminAcc.station,
+        try {
+          const response = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-name`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: SUPABASE_PUBLISHABLE_KEY,
+              Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+            },
+            body: JSON.stringify({
+              action: 'staff-login',
+              full_name: enteredName,
+              password,
+            }),
           });
-          return;
-        }
-
-        // Block "Admin User" from signing in with a regular unit PIN without revealing Admin details
-        if (isAdminName) {
-          if (errText) errText.textContent = 'Invalid Unit/Province PIN. Please ask your System Admin.';
-          errBox?.classList.remove('hidden');
-          pinInput.value = '';
-          pinInput.focus();
-          safeRenderIcons();
-          return;
-        }
-
-        // Regular Unit / Province Login Flow
-        const resolved = resolveOfficeSelection(selectVal, customOffice);
-        if (enteredPin !== resolved.pin) {
-          if (errText) {
-            errText.textContent = `Invalid PIN for ${resolved.label}. Please ask your System Admin.`;
+          const result = await response.json();
+          if (!response.ok || !result.ok) throw new Error(result.error || 'Name, unit, or password is incorrect.');
+          const { error: sessionError } = await client.auth.setSession({
+            access_token: result.access_token,
+            refresh_token: result.refresh_token,
+          });
+          if (sessionError) throw sessionError;
+          const authUser = (await client.auth.getUser()).data.user;
+          if (!authUser) throw new Error('Supabase did not return an authenticated user.');
+          const profile = await fetchStaffProfile(authUser.id);
+          const registeredName = [profile.first_name, profile.last_name]
+            .filter(Boolean)
+            .join(' ')
+            .trim()
+            .replace(/\s+/g, ' ')
+            .toLowerCase();
+          if (enteredName !== registeredName) {
+            throw new Error('The name does not match this account. Check the registered name or contact the Admin.');
           }
-          errBox?.classList.remove('hidden');
-          pinInput.value = '';
-          pinInput.focus();
-          safeRenderIcons();
-          return;
+          await completeUserSignIn(authUser, profile);
+        } catch (error) {
+          if (client.auth) await client.auth.signOut();
+          showAuthError('login-error-msg', error.message || 'Unable to sign in. Check your credentials or contact the Admin.');
         }
-
-        errBox?.classList.add('hidden');
-        const fullName = `${firstName} ${lastName}`;
-        const staffEntry = {
-          selectKey: resolved.selectKey,
-          unitId: resolved.unitId,
-          firstName,
-          lastName,
-          fullName,
-          label: resolved.label,
-          station: resolved.station,
-        };
-
-        if (isRegisteredStaffDisabled(staffEntry)) {
-          if (errText) errText.textContent = 'This staff profile is disabled. Please contact the Admin User.';
-          errBox?.classList.remove('hidden');
-          pinInput.value = '';
-          pinInput.focus();
-          safeRenderIcons();
-          return;
-        }
-
-        if (!isRegisteredStaff(staffEntry)) {
-          if (errText) errText.textContent = 'This name and unit are not registered. Please register your staff profile first.';
-          errBox?.classList.remove('hidden');
-          pinInput.value = '';
-          pinInput.focus();
-          safeRenderIcons();
-          return;
-        }
-
-        upsertRegisteredStaff(staffEntry);
-        renderSavedStaffChips();
-        await completeUserSignIn(staffEntry);
       });
 
-      // 2. Register Staff Form Submit (Name + Office/Province only, no PIN field)
-      formRegister?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const firstName = document.getElementById('reg-first-name').value.trim();
-        const lastName = document.getElementById('reg-last-name').value.trim();
-        const selectVal = document.getElementById('reg-unit-select').value;
-        const customOffice = document.getElementById('reg-custom-office').value;
-        const regErrBox = document.getElementById('register-error-msg');
-        const regErrText = document.getElementById('register-error-text');
-
-        if (!firstName || !lastName) {
-          if (regErrText) regErrText.textContent = 'Please complete your First Name and Last Name.';
-          regErrBox?.classList.remove('hidden');
-          safeRenderIcons();
+      formRegister?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        document.getElementById('register-error-msg')?.classList.add('hidden');
+        const fullName = document.getElementById('reg-full-name').value.trim().replace(/\s+/g, ' ');
+        const requestedUnitId = document.getElementById('reg-requested-unit').value;
+        if (!fullName) {
+          showAuthError('register-error-msg', 'Please enter your full name.');
+          return;
+        }
+        const client = initSupabaseClient();
+        if (!client) {
+          showAuthError('register-error-msg', 'Supabase Auth is unavailable. Check your connection and configuration.');
           return;
         }
 
-        if (selectVal === 'ADMIN' || isAdminIdentity(firstName, lastName)) {
-          if (regErrText) regErrText.textContent = 'Please enter your valid First Name and Last Name.';
-          regErrBox?.classList.remove('hidden');
-          safeRenderIcons();
-          return;
+        try {
+          const response = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-name`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: SUPABASE_PUBLISHABLE_KEY,
+              Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+            },
+            body: JSON.stringify({
+              action: 'register-request',
+              full_name: fullName,
+              unit_id: requestedUnitId,
+            }),
+          });
+          const result = await response.json();
+          if (!response.ok || !result.ok) throw new Error(result.error || 'Could not submit the registration request.');
+          formRegister.reset();
+          showAuthTab('signin');
+          showToast('Registration submitted. Wait for the Admin to approve and give you the unit password.');
+        } catch (error) {
+          showAuthError('register-error-msg', error.message || 'Could not create the account.');
         }
-
-        const resolved = resolveOfficeSelection(selectVal, customOffice);
-        const fullName = `${firstName} ${lastName}`;
-        const newStaff = {
-          selectKey: resolved.selectKey,
-          unitId: resolved.unitId,
-          firstName,
-          lastName,
-          fullName,
-          label: resolved.label,
-          station: resolved.station,
-        };
-
-        if (isRegisteredStaffDisabled(newStaff)) {
-          if (regErrText) regErrText.textContent = 'This staff profile is disabled. Please contact the Admin User.';
-          regErrBox?.classList.remove('hidden');
-          safeRenderIcons();
-          return;
-        }
-
-        upsertRegisteredStaff(newStaff);
-        renderSavedStaffChips();
-        regErrBox?.classList.add('hidden');
-        formRegister.reset();
-        regCustomWrap?.classList.add('hidden');
-
-        showAuthTab('signin');
-        populateSignInFromStaff(newStaff);
-        showToast(`Saved ${fullName}! Enter your Unit/Province PIN to Sign In.`);
       });
 
-      // 3. Edit Profile Modal Handlers
       const profileModal = document.getElementById('profile-modal');
       document.getElementById('btn-edit-profile')?.addEventListener('click', () => {
         if (!currentAuthUser) return;
@@ -3925,60 +3917,73 @@
         profileModal?.classList.remove('hidden');
         safeRenderIcons();
       });
-
       const closeProfileModal = () => profileModal?.classList.add('hidden');
       document.getElementById('btn-close-profile-modal')?.addEventListener('click', closeProfileModal);
       document.getElementById('btn-cancel-profile')?.addEventListener('click', closeProfileModal);
       document.getElementById('profile-backdrop')?.addEventListener('click', closeProfileModal);
 
-      document.getElementById('profile-edit-form')?.addEventListener('submit', (e) => {
-        e.preventDefault();
+      document.getElementById('profile-edit-form')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
         if (!currentAuthUser) return;
         const firstName = document.getElementById('profile-first-name').value.trim();
         const lastName = document.getElementById('profile-last-name').value.trim();
         if (!firstName || !lastName) return;
-
-        if (!isCurrentUserAdmin() && isAdminIdentity(firstName, lastName)) {
-          showToast('Please enter your valid First Name and Last Name.', 'warning');
+        const client = initSupabaseClient();
+        const { data, error } = await client
+          .from(SUPABASE_PROFILES_TABLE)
+          .update({ first_name: firstName, last_name: lastName })
+          .eq('user_id', currentAuthUser.staffId)
+          .select('first_name, last_name')
+          .single();
+        if (error) {
+          showToast(`Could not update your profile: ${error.message}`, 'warning');
           return;
         }
-
-        const fullName = `${firstName} ${lastName}`;
-        const updatedSession = {
-          ...currentAuthUser,
-          firstName: isCurrentUserAdmin() ? 'Admin' : firstName,
-          lastName: isCurrentUserAdmin() ? 'User' : lastName,
-          fullName: isCurrentUserAdmin() ? 'Admin User' : fullName,
-        };
-
-        savePersistentAuthSession(updatedSession);
-        if (!isCurrentUserAdmin()) {
-          upsertRegisteredStaff(updatedSession);
-          renderSavedStaffChips();
-        }
-        applyLoggedInUserUI(updatedSession);
+        currentAuthUser.firstName = data.first_name;
+        currentAuthUser.lastName = data.last_name;
+        currentAuthUser.fullName = `${data.first_name} ${data.last_name}`;
+        applyLoggedInUserUI(currentAuthUser);
         closeProfileModal();
-        showToast(`Updated Sender Name to ${updatedSession.fullName}.`);
+        showToast(`Updated sender name to ${currentAuthUser.fullName}.`);
       });
 
-      // 4. Logout Button
-      document.getElementById('btn-logout')?.addEventListener('click', () => {
-        clearPersistentAuthSession();
-        currentAuthUser = null;
-        document.getElementById('btn-manage-staff')?.classList.add('hidden');
-        if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
-        closeTrackerModal();
-        const loginScreen = document.getElementById('login-screen');
-        if (loginScreen) {
-          if (pinInput) pinInput.value = '';
-          renderSavedStaffChips();
-          showAuthTab('signin');
-          loginScreen.classList.remove('hidden');
+      document.getElementById('btn-logout')?.addEventListener('click', async () => {
+        const client = initSupabaseClient();
+        if (!client) return;
+        const staffIdToClear = currentAuthUser?.staffId;
+        let { error } = await client.auth.signOut();
+        if (error) {
+          const localResult = await client.auth.signOut({ scope: 'local' });
+          error = localResult.error;
+          if (error) {
+            showToast(`Could not sign out: ${error.message}`, 'warning');
+            return;
+          }
         }
+        if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
+        autoSyncIntervalId = null;
+        if (autoSyncVisibilityHandler) {
+          document.removeEventListener('visibilitychange', autoSyncVisibilityHandler);
+          autoSyncVisibilityHandler = null;
+        }
+        if (routingDocumentsChannel) {
+          await client.removeChannel(routingDocumentsChannel);
+          routingDocumentsChannel = null;
+        }
+        if (realtimeSyncTimeoutId) {
+          clearTimeout(realtimeSyncTimeoutId);
+          realtimeSyncTimeoutId = null;
+        }
+        clearCachedDocumentsForStaff(staffIdToClear);
+        clearSessionSensitiveState();
+        document.getElementById('btn-manage-staff')?.classList.add('hidden');
+        closeTrackerModal();
+        document.getElementById('login-staff-name').value = '';
+        document.getElementById('login-unit-pin').value = '';
+        document.getElementById('login-screen')?.classList.remove('hidden');
+        renderDashboard();
         safeRenderIcons();
       });
-
-      renderSavedStaffChips();
     }
 
     function initAdminStaffManagement() {
@@ -3986,54 +3991,137 @@
       const listEl = document.getElementById('staff-admin-list');
       const closeModal = () => modal?.classList.add('hidden');
 
-      document.getElementById('btn-manage-staff')?.addEventListener('click', () => {
+      document.getElementById('staff-provision-form')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
         if (!isCurrentUserAdmin()) {
-          showToast('Only the Admin User can manage registered staff.', 'warning');
+          showToast('Only an authenticated Admin can provision staff accounts.', 'warning');
           return;
         }
-        renderAdminStaffList();
-        modal?.classList.remove('hidden');
-        safeRenderIcons();
+        const client = initSupabaseClient();
+        if (!client) return;
+        const session = await client.auth.getSession();
+        const accessToken = session.data.session?.access_token;
+        if (!accessToken) {
+          showToast('Your Admin session is unavailable. Sign in again.', 'warning');
+          return;
+        }
+        const fullName = document.getElementById('staff-provision-name').value.trim().replace(/\s+/g, ' ');
+        const unitId = document.getElementById('staff-provision-unit').value;
+        const password = document.getElementById('staff-provision-password').value;
+        try {
+          const response = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-name`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: SUPABASE_PUBLISHABLE_KEY,
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({
+              action: 'admin-provision',
+              full_name: fullName,
+              unit_id: unitId,
+              password,
+            }),
+          });
+          const result = await response.json();
+          if (!response.ok || !result.ok) throw new Error(result.error || 'Could not provision staff.');
+          document.getElementById('staff-provision-form').reset();
+          showToast(`${fullName} approved and provisioned for ${unitId}.`);
+          await renderAdminStaffList();
+        } catch (error) {
+          showToast(`Could not provision staff: ${error.message}`, 'warning');
+        }
       });
 
+      document.getElementById('staff-unit-pin-form')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!isCurrentUserAdmin()) {
+          showToast('Only an authenticated Admin can set unit signup PINs.', 'warning');
+          return;
+        }
+        const client = initSupabaseClient();
+        if (!client) return;
+        const unitId = document.getElementById('staff-unit-pin-unit').value;
+        const pin = document.getElementById('staff-unit-pin-value').value;
+        try {
+          if (unitId === 'ADMIN') {
+            const authPassword = await deriveStaffAuthPassword(currentAuthUser.email, pin);
+            const { error: authError } = await client.auth.updateUser({ password: authPassword });
+            if (authError) throw authError;
+          }
+          const { error } = await client.rpc('admin_set_staff_unit_signup_pin', {
+            p_unit_id: unitId,
+            p_pin: pin,
+          });
+          if (error) throw error;
+          document.getElementById('staff-unit-pin-value').value = '';
+          showToast(unitId === 'ADMIN' ? 'Admin PIN updated.' : 'Unit PIN updated for new accounts. Existing accounts keep their current PIN.');
+        } catch (error) {
+          showToast(`Could not update signup PIN: ${error.message}`, 'warning');
+        }
+      });
+
+      document.getElementById('btn-manage-staff')?.addEventListener('click', async () => {
+        if (!isCurrentUserAdmin()) {
+          showToast('Only an authenticated Admin can manage staff accounts.', 'warning');
+          return;
+        }
+        modal?.classList.remove('hidden');
+        await renderAdminStaffList();
+        safeRenderIcons();
+      });
       document.getElementById('btn-close-staff-admin')?.addEventListener('click', closeModal);
       document.getElementById('staff-admin-backdrop')?.addEventListener('click', closeModal);
 
-      listEl?.addEventListener('click', (event) => {
-        if (!isCurrentUserAdmin()) {
-          showToast('Only the Admin User can manage registered staff.', 'warning');
-          closeModal();
-          return;
-        }
-
+      listEl?.addEventListener('click', async (event) => {
+        if (!isCurrentUserAdmin()) return;
         const target = event.target instanceof Element ? event.target : null;
-        const button = target?.closest('button[data-staff-action]');
+        const button = target?.closest('button[data-profile-action]');
         if (!button) return;
-        const identityKey = button.getAttribute('data-staff-key');
-        const staffList = getRegisteredStaffList();
-        const staffIndex = staffList.findIndex((staff) => getStaffIdentityKey(staff) === identityKey);
-        if (staffIndex < 0) {
-          renderAdminStaffList();
-          return;
-        }
+        const card = button.closest('[data-profile-card]');
+        const userId = card?.getAttribute('data-profile-card');
+        const action = button.getAttribute('data-profile-action');
+        if (!userId || userId === currentAuthUser.staffId) return;
+        const client = initSupabaseClient();
+        if (!client) return;
 
-        const staff = staffList[staffIndex];
-        if (button.getAttribute('data-staff-action') === 'toggle') {
-          staff.isDisabled = !staff.isDisabled;
-          saveRegisteredStaffList(staffList);
-          renderSavedStaffChips();
-          renderAdminStaffList();
-          showToast(`${staff.fullName || staff.firstName} ${staff.isDisabled ? 'disabled' : 'enabled'} on this browser.`);
-          return;
+        try {
+          if (action === 'save-unit') {
+            const unitId = card.querySelector('[data-profile-unit]')?.value;
+            if (!unitId) {
+              showToast('Choose a unit before approving this account.', 'warning');
+              return;
+            }
+            const { error } = await client
+              .from(SUPABASE_PROFILES_TABLE)
+              .update({ unit_id: unitId, is_active: true })
+              .eq('user_id', userId);
+            if (error) throw error;
+            showToast('Unit assigned and account approved.');
+          } else if (action === 'toggle') {
+            const isActive = button.textContent.trim() === 'Disable';
+            const unitId = card.querySelector('[data-profile-unit]')?.value;
+            if (!isActive && !unitId) {
+              showToast('Assign a unit before enabling this account.', 'warning');
+              return;
+            }
+            const { error } = await client
+              .from(SUPABASE_PROFILES_TABLE)
+              .update({ is_active: !isActive, ...(unitId ? { unit_id: unitId } : {}) })
+              .eq('user_id', userId);
+            if (error) throw error;
+            showToast(`Staff account ${isActive ? 'disabled' : 'enabled'}.`);
+          } else if (action === 'remove') {
+            const email = card.querySelector('p.text-xs')?.textContent || 'this account';
+            if (!window.confirm(`Remove database access for ${email}? The Auth account itself will remain.`)) return;
+            const { error } = await client.from(SUPABASE_PROFILES_TABLE).delete().eq('user_id', userId);
+            if (error) throw error;
+            showToast('Staff profile removed; database access is revoked.');
+          }
+          await renderAdminStaffList();
+        } catch (error) {
+          showToast(`Could not update staff account: ${error.message}`, 'warning');
         }
-
-        const staffName = staff.fullName || [staff.firstName, staff.lastName].filter(Boolean).join(' ');
-        if (!window.confirm(`Remove ${staffName} from this browser's saved staff profiles?`)) return;
-        staffList.splice(staffIndex, 1);
-        saveRegisteredStaffList(staffList);
-        renderSavedStaffChips();
-        renderAdminStaffList();
-        showToast(`Removed ${staffName} from this browser.`);
       });
     }
 
@@ -4042,66 +4130,69 @@
     // =========================================================================
     document.addEventListener('DOMContentLoaded', async () => {
       try {
-        let savedSession = loadPersistentAuthSession();
-        if (savedSession && savedSession.unitId && (savedSession.fullName || savedSession.firstName)) {
-          if (savedSession.unitId !== 'ADMIN' && !isRegisteredStaff(savedSession)) {
-            clearPersistentAuthSession();
-            savedSession = null;
-          }
-        }
-
-        if (savedSession && savedSession.unitId && (savedSession.fullName || savedSession.firstName)) {
-          if (
-            savedSession.unitId === 'ADMIN' &&
-            !isAdminIdentity(savedSession.firstName, savedSession.lastName)
-          ) {
-            clearPersistentAuthSession();
-            savedSession = null;
-          }
-        } else {
-          savedSession = null;
-        }
-
-        const hasValidSavedSession = Boolean(savedSession);
-
-        // Only lock into read-only public QR view if the device/browser is NOT logged in
-        if (hasTrackDeepLink() && !hasValidSavedSession) {
-          activatePublicTrackMode();
-        }
-
         populateSelectOptions();
-        loadDocumentsLocal();
         initEventListeners();
+        initLoginHandlers();
+        initAdminStaffManagement();
 
-        if (isPublicTrackMode) {
+        const client = initSupabaseClient();
+        if (!client) {
+          document.getElementById('login-screen')?.classList.remove('hidden');
+          showAuthError('login-error-msg', 'Supabase Auth could not initialize. Check your internet connection.');
+          return;
+        }
+
+        const { data: sessionData, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        const authUser = sessionData.session?.user || null;
+
+        if (authUser) {
+          try {
+            const profile = await fetchStaffProfile(authUser.id);
+            currentAuthUser = makeCurrentUser(authUser, profile);
+            clearStaleStaffDocumentCaches(authUser.id);
+            loadDocumentsLocal();
+            applyLoggedInUserUI(currentAuthUser);
+            renderDashboard();
+            await syncFromSupabase(true);
+            startAutoSync();
+
+            const scannedRef = getTrackRefFromUrl();
+            if (scannedRef) await openScannedDocForLoggedInUser(scannedRef);
+            safeRenderIcons();
+            return;
+          } catch (error) {
+            const { error: signOutError } = await client.auth.signOut();
+            if (signOutError) console.error('Could not clear an unapproved Auth session:', signOutError);
+            clearCachedDocumentsForStaff(authUser.id);
+            knownLatestTimestamps.clear();
+            incomingAlertDocId = null;
+            currentAuthUser = null;
+            documents = [];
+            if (!hasTrackDeepLink()) {
+              document.getElementById('login-screen')?.classList.remove('hidden');
+              showAuthError('login-error-msg', error.message || 'This account is not approved to access the system.');
+            }
+          }
+        }
+
+        if (hasTrackDeepLink()) {
+          clearStaleStaffDocumentCaches();
+          documents = [];
+          activatePublicTrackMode();
           await handleDeepLinkTrack();
-          startAutoSync();
           safeRenderIcons();
           return;
         }
 
-        initLoginHandlers();
-        initAdminStaffManagement();
-
-        if (hasValidSavedSession) {
-          // Re-persist session to refresh expiry across browser restarts
-          savePersistentAuthSession(savedSession);
-          applyLoggedInUserUI(savedSession);
-          renderDashboard();
-          await syncFromSupabase(true);
-          startAutoSync();
-
-          const scannedRef = getTrackRefFromUrl();
-          if (scannedRef) {
-            await openScannedDocForLoggedInUser(scannedRef);
-          }
-        } else {
-          document.getElementById('login-screen')?.classList.remove('hidden');
-        }
-
+        clearStaleStaffDocumentCaches();
+        loadDocumentsLocal();
+        document.getElementById('login-screen')?.classList.remove('hidden');
         safeRenderIcons();
       } catch (err) {
-        console.warn('Application bootstrap error:', err);
+        document.getElementById('login-screen')?.classList.remove('hidden');
+        showAuthError('login-error-msg', `Authentication setup error: ${err.message}`);
+        console.error('Application bootstrap error:', err);
       }
     });
   </script>
