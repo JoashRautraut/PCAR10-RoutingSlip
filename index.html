@@ -186,12 +186,14 @@
     body.qr-readonly-mode #incoming-alert-popup,
     body.qr-readonly-mode #outgoing-readonly-notice,
     body.qr-readonly-mode #admin-completed-modal,
-    body.qr-readonly-mode #qr-scan-user-bar {
+    body.qr-readonly-mode #qr-scan-user-bar,
+    body.qr-readonly-mode #qr-login-screen {
       display: none !important;
     }
 
     /* Focused Single-Document Mode when a logged-in staff member opens a QR scan link */
     body.qr-scan-mode #login-screen,
+    body.qr-scan-mode #qr-login-screen,
     body.qr-scan-mode header,
     body.qr-scan-mode main,
     body.qr-scan-mode footer,
@@ -201,8 +203,32 @@
     body.qr-scan-mode #staff-admin-modal,
     body.qr-scan-mode #admin-completed-modal,
     body.qr-scan-mode #incoming-alert-popup,
-    body.qr-scan-mode #qr-inline-login-card {
+    body.qr-scan-mode #tracker-backdrop,
+    body.qr-readonly-mode #tracker-backdrop {
       display: none !important;
+    }
+
+    /* Mobile-first QR Scan order: put Forward/Route action right at the top */
+    body.qr-scan-mode #tracker-returned-alert,
+    body.qr-readonly-mode #tracker-returned-alert {
+      order: 1;
+    }
+    body.qr-scan-mode #tracker-location-banner,
+    body.qr-readonly-mode #tracker-location-banner {
+      order: 2;
+    }
+    body.qr-scan-mode #route-form-container,
+    body.qr-scan-mode #completed-notice,
+    body.qr-scan-mode #outgoing-readonly-notice {
+      order: 10;
+    }
+    body.qr-scan-mode #tracker-roadmap-card,
+    body.qr-readonly-mode #tracker-roadmap-card {
+      order: 20;
+    }
+    body.qr-scan-mode #public-readonly-footer,
+    body.qr-readonly-mode #public-readonly-footer {
+      order: 30;
     }
   </style>
 </head>
@@ -350,6 +376,77 @@
           <span id="register-submit-label">Create Account</span>
         </button>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== DEDICATED QR SCAN LOGIN PAGE (MOBILE / PHONE) ==================== -->
+  <div id="qr-login-screen" class="fixed inset-0 z-50 hidden bg-gradient-to-br from-[#0f3d21] via-[#14532d] to-[#166534] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-emerald-900/20 overflow-hidden my-auto">
+      <div class="bg-[#14532d] text-white px-6 py-5 text-center relative overflow-hidden">
+        <div class="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-amber-400/15 pointer-events-none"></div>
+        <div class="absolute -left-8 -bottom-8 w-24 h-24 rounded-full bg-emerald-400/15 pointer-events-none"></div>
+
+        <div class="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center mx-auto mb-2.5 shadow-inner select-none">
+          <i data-lucide="qr-code" class="w-6 h-6 text-amber-300"></i>
+        </div>
+        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-400/20 text-amber-200 border border-amber-300/30">
+          QR Scan &bull; <span id="qr-login-ref-badge">Routing Slip</span>
+        </span>
+        <h1 class="text-lg font-extrabold tracking-tight text-white mt-1.5">
+          Staff Login — Scanned Slip
+        </h1>
+        <p class="text-xs text-emerald-100/85 mt-0.5">
+          Mag-sign in nang isang beses sa device na ito para direkta nang maka-forward sa mga susunod na scan.
+        </p>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <form id="qr-inline-login-form" class="space-y-3.5">
+          <div>
+            <label for="qr-login-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+              Registered Full Name <span class="text-red-500">*</span>
+            </label>
+            <input id="qr-login-name" type="text" autocomplete="name" required placeholder="e.g., Juan Dela Cruz"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition" />
+          </div>
+          <div>
+            <label for="qr-login-pin" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+              4-Digit Unit PIN <span class="text-red-500">*</span>
+            </label>
+            <div class="relative">
+              <input id="qr-login-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" minlength="4" maxlength="4" required placeholder="••••"
+                class="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition" />
+              <button id="btn-toggle-qr-pin" type="button" aria-label="Show PIN"
+                class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition cursor-pointer">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 leading-relaxed">
+            Mananatiling naka-login ang account mo sa browser na ito kahit isara o i-restart ang device, hanggang i-click ang Log Out.
+          </p>
+
+          <div id="qr-login-error-msg" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700 flex items-center gap-2">
+            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+            <span id="qr-login-error-text">Unable to sign in.</span>
+          </div>
+
+          <button id="qr-login-submit-btn" type="submit"
+            class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-md transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            <span id="qr-login-submit-label">Sign In &amp; Open Slip</span>
+          </button>
+        </form>
+
+        <div class="pt-3 border-t border-slate-100 text-center">
+          <button id="btn-qr-view-only" type="button"
+            class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+            <span>View Status Only (No Login)</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -724,6 +821,15 @@
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <button
+            id="btn-qr-open-login"
+            type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 transition cursor-pointer shadow-xs"
+            title="Sign in to edit or forward this slip"
+          >
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+            <span>Staff Login</span>
+          </button>
+          <button
             id="btn-refresh-track"
             type="button"
             class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/20 transition cursor-pointer"
@@ -762,24 +868,26 @@
       </div>
 
       <!-- Focused QR Scan Mode Bar (Logged-In Staff) -->
-      <div id="qr-scan-user-bar" class="hidden bg-emerald-950/95 text-emerald-50 px-5 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs border-t border-white/10 shrink-0">
-        <div class="min-w-0 truncate">
-          <span>Scanned Slip Only &bull; Signed in as </span>
-          <strong id="qr-scan-user-name" class="text-white">Staff</strong>
-          <span class="text-emerald-200"> (<span id="qr-scan-user-unit" class="text-amber-300 font-semibold">Unit</span>)</span>
+      <div id="qr-scan-user-bar" class="hidden bg-emerald-950/95 text-emerald-50 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs border-t border-white/10 shrink-0">
+        <div class="min-w-0 flex items-center flex-wrap gap-1.5">
+          <span id="qr-scan-action-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/25 text-emerald-100 border border-emerald-400/30">Ready to Forward</span>
+          <span class="truncate">
+            <strong id="qr-scan-user-name" class="text-white">Staff</strong>
+            <span class="text-emerald-200"> (<span id="qr-scan-user-unit" class="text-amber-300 font-semibold">Unit</span>)</span>
+          </span>
         </div>
         <button id="btn-qr-signout" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-rose-500/80 text-white text-[11px] font-semibold transition cursor-pointer shrink-0">
           <i data-lucide="log-out" class="w-3 h-3"></i>
-          <span>Sign Out</span>
+          <span>Log Out</span>
         </button>
       </div>
 
-      <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-slate-50/60">
+      <div id="tracker-body" class="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col gap-5 bg-slate-50/60">
         <div id="tracker-returned-alert" class="hidden rounded-2xl p-4 border-2 border-rose-300 bg-rose-50 shadow-xs space-y-2"></div>
         <div id="tracker-location-banner" class="rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"></div>
 
         <!-- VISUAL DOCUMENT ROADMAP -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div id="tracker-roadmap-card" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -1053,57 +1161,6 @@
           <p class="text-xs text-slate-600 max-w-md mx-auto">
             This document is currently at <strong id="outgoing-readonly-unit" class="text-slate-900">another unit</strong>. Only the receiving unit or Admin can log the next routing movement. You can still view its roadmap and print the slip.
           </p>
-        </div>
-
-        <!-- Inline Staff Sign-In Card (shown on QR Scan link when not yet logged in) -->
-        <div id="qr-inline-login-card" class="hidden bg-white rounded-2xl border-2 border-emerald-200 p-5 shadow-sm space-y-4">
-          <div class="flex items-start gap-3">
-            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-[#14532d] flex items-center justify-center shrink-0">
-              <i data-lucide="shield-check" class="w-5 h-5"></i>
-            </div>
-            <div>
-              <h4 class="text-sm font-bold text-slate-900">Staff Sign In to Edit or Forward This Slip</h4>
-              <p class="text-xs text-slate-600 mt-0.5">
-                Mag-sign in sa iyong account para ma-edit o ma-forward ang na-scan na dokumento lang. Hindi lalabas ang ibang documents.
-              </p>
-            </div>
-          </div>
-
-          <form id="qr-inline-login-form" class="space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="qr-login-name" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Registered Full Name <span class="text-red-500">*</span>
-                </label>
-                <input id="qr-login-name" type="text" autocomplete="name" required placeholder="e.g., Juan Dela Cruz"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600" />
-              </div>
-              <div>
-                <label for="qr-login-pin" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  4-Digit Unit PIN <span class="text-red-500">*</span>
-                </label>
-                <div class="relative">
-                  <input id="qr-login-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" minlength="4" maxlength="4" required placeholder="••••"
-                    class="w-full px-3 py-2 pr-10 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600" />
-                  <button id="btn-toggle-qr-pin" type="button" aria-label="Show PIN"
-                    class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition cursor-pointer">
-                    <i data-lucide="eye" class="w-4 h-4"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div id="qr-login-error-msg" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700 flex items-center gap-2">
-              <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
-              <span id="qr-login-error-text">Unable to sign in.</span>
-            </div>
-
-            <button id="qr-login-submit-btn" type="submit"
-              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
-              <i data-lucide="log-in" class="w-4 h-4"></i>
-              <span id="qr-login-submit-label">Sign In to Edit / Forward</span>
-            </button>
-          </form>
         </div>
 
         <!-- Public View-Only Footer Notice -->
@@ -1983,6 +2040,22 @@
       return `${prefix}${String(maxNum + 1).padStart(3, '0')}`;
     }
 
+    async function fetchNextRefNoFromSupabase() {
+      const client = initSupabaseClient();
+      if (!client) return generateNextRefNo();
+      try {
+        const { data, error } = await client.rpc('next_routing_ref_no', {
+          p_year: new Date().getFullYear(),
+        });
+        if (!error && typeof data === 'string' && data.trim()) {
+          return data.trim();
+        }
+      } catch {
+        // Fallback to local calculation if offline or RPC unavailable.
+      }
+      return generateNextRefNo();
+    }
+
     function getQrBaseUrl() {
       try {
         const origin = window.location.origin || '';
@@ -2105,6 +2178,12 @@
       if (supabaseClient) return supabaseClient;
       try {
         if (window.supabase && typeof window.supabase.createClient === 'function') {
+          if (!safeStorageGet('pca-r10-auth-session')) {
+            const legacySession = safeStorageGet('sb-scouoihzispksszdnfof-auth-token');
+            if (legacySession) {
+              safeStorageSet('pca-r10-auth-session', legacySession);
+            }
+          }
           supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
             auth: {
               storage: window.localStorage,
@@ -2341,11 +2420,14 @@
       return null;
     }
 
-    async function saveDocToSupabase(doc) {
+    async function saveDocToSupabase(doc, options = {}) {
+      const { silentError = false } = options;
       const client = initSupabaseClient();
       if (!client) {
         updateCloudStatusUI(false);
-        showToast('Cloud save failed: Supabase is unavailable. This change was not saved.', 'warning');
+        if (!silentError) {
+          showToast('Cloud save failed: Supabase is unavailable. This change was not saved.', 'warning');
+        }
         return { ok: false, error: 'Supabase is unavailable.' };
       }
       const requestController = new AbortController();
@@ -2360,7 +2442,9 @@
         return { ok: true };
       } catch (err) {
         updateCloudStatusUI(false);
-        showToast(`Cloud save failed: ${err.message}. This change was not saved.`, 'warning');
+        if (!silentError) {
+          showToast(`Cloud save failed: ${err.message}. This change was not saved.`, 'warning');
+        }
         return { ok: false, error: err.message };
       } finally {
         clearTimeout(timeoutId);
@@ -2457,17 +2541,32 @@
       return trackRef ? trackRef.trim() : '';
     }
 
+    function showQrLoginScreen(trackRef) {
+      isPublicTrackMode = false;
+      isFocusedQrScanMode = false;
+      document.body.classList.remove('qr-readonly-mode', 'qr-scan-mode');
+      document.getElementById('login-screen')?.classList.add('hidden');
+      document.getElementById('tracker-modal')?.classList.add('hidden');
+      document.getElementById('public-not-found-view')?.classList.add('hidden');
+      const refBadge = document.getElementById('qr-login-ref-badge');
+      if (refBadge) refBadge.textContent = trackRef || 'Routing Slip';
+      document.getElementById('qr-login-error-msg')?.classList.add('hidden');
+      document.getElementById('qr-login-screen')?.classList.remove('hidden');
+      safeRenderIcons();
+    }
+
     function activatePublicTrackMode() {
       isPublicTrackMode = true;
       isFocusedQrScanMode = false;
       document.body.classList.remove('qr-scan-mode');
       document.body.classList.add('qr-readonly-mode');
       document.getElementById('login-screen')?.classList.add('hidden');
+      document.getElementById('qr-login-screen')?.classList.add('hidden');
       document.getElementById('qr-scan-user-bar')?.classList.add('hidden');
       document.getElementById('public-readonly-badge')?.classList.remove('hidden');
       document.getElementById('public-readonly-footer')?.classList.remove('hidden');
       document.getElementById('btn-refresh-track')?.classList.remove('hidden');
-      document.getElementById('qr-inline-login-card')?.classList.remove('hidden');
+      document.getElementById('btn-qr-open-login')?.classList.remove('hidden');
 
       const panel = document.getElementById('tracker-panel');
       if (panel) {
@@ -2486,9 +2585,10 @@
       document.body.classList.remove('qr-readonly-mode');
       document.body.classList.add('qr-scan-mode');
       document.getElementById('login-screen')?.classList.add('hidden');
+      document.getElementById('qr-login-screen')?.classList.add('hidden');
       document.getElementById('public-readonly-badge')?.classList.add('hidden');
       document.getElementById('public-readonly-footer')?.classList.add('hidden');
-      document.getElementById('qr-inline-login-card')?.classList.add('hidden');
+      document.getElementById('btn-qr-open-login')?.classList.add('hidden');
 
       const scanUserName = document.getElementById('qr-scan-user-name');
       const scanUserUnit = document.getElementById('qr-scan-user-unit');
@@ -3374,6 +3474,20 @@
         toggleEditBtn.classList.toggle('hidden', !canEditDoc || isCompleted);
       }
 
+      const scanActionBadge = document.getElementById('qr-scan-action-badge');
+      if (scanActionBadge && isFocusedQrScanMode) {
+        if (isCompleted) {
+          scanActionBadge.textContent = 'Completed / Filed';
+          scanActionBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/25 text-sky-100 border border-sky-400/30';
+        } else if (canEditDoc) {
+          scanActionBadge.textContent = 'Ready to Forward / Edit';
+          scanActionBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/25 text-emerald-100 border border-emerald-400/30';
+        } else {
+          scanActionBadge.textContent = `View-Only • At ${getUnitInfo(doc.currentUnit).short}`;
+          scanActionBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/25 text-amber-100 border border-amber-400/30';
+        }
+      }
+
       // Show Delete button ONLY if logged-in user is Admin User
       if (deleteBtn) {
         if (!isPublicTrackMode && isCurrentUserAdmin()) {
@@ -3417,6 +3531,10 @@
       }
 
       document.getElementById('tracker-modal').classList.remove('hidden');
+      if (isPublicTrackMode || isFocusedQrScanMode) {
+        document.getElementById('tracker-body')?.scrollTo(0, 0);
+        window.scrollTo(0, 0);
+      }
       safeRenderIcons();
     }
 
@@ -3470,7 +3588,7 @@
               <td class="border border-black px-1 py-0.5 font-semibold truncate max-w-[95px]">${escapeHtml(toCell)}</td>
               <td class="border border-black px-1 py-0.5 text-center whitespace-nowrap">${escapeHtml(dateCell)}</td>
               <td class="border border-black px-1 py-0.5 text-center whitespace-nowrap">${escapeHtml(timeCell)}</td>
-              <td class="border border-black px-1 py-0.5 font-semibold truncate max-w-[85px]">${escapeHtml(senderLast || entry.sender || '')}</td>
+              <td class="border border-black px-1 py-0.5 font-semibold break-words leading-[1.1]">${escapeHtml(entry.sender || '')}</td>
               <td class="border border-black px-1 py-0.5 text-center font-extrabold">${escapeHtml(actionCell)}</td>
               <td class="border border-black px-1 py-0.5 truncate max-w-[130px]">${escapeHtml(remarksCell)}</td>
             </tr>
@@ -3564,7 +3682,7 @@
                 <th class="border border-black px-1 py-0.5 w-[16%]">FOR/TO<br/><span class="font-normal text-[5.8px]">(Province / Unit &amp; Last Name)</span></th>
                 <th class="border border-black px-1 py-0.5 w-[10%]">DATE</th>
                 <th class="border border-black px-1 py-0.5 w-[10%]">TIME</th>
-                <th class="border border-black px-1 py-0.5 w-[15%]">SENDER<br/><span class="font-normal text-[5.8px]">(Last Name &amp; Signature)</span></th>
+                <th class="border border-black px-1 py-0.5 w-[15%]">SENDER<br/><span class="font-normal text-[5.8px]">(Full Name &amp; Signature)</span></th>
                 <th class="border border-black px-1 py-0.5 w-[8%]">ACTION<br/>NO.</th>
                 <th class="border border-black px-1 py-0.5 w-[25%]">COMMENTS/REMARKS</th>
               </tr>
@@ -4134,9 +4252,11 @@
 
       // New Routing Slip Modal
       const newModal = document.getElementById('new-doc-modal');
-      const openNewModal = () => {
+      const openNewModal = async () => {
         if (!currentAuthUser || isPublicTrackMode) return;
-        document.getElementById('new-ref-no').value = generateNextRefNo();
+        const refInput = document.getElementById('new-ref-no');
+        const initialRef = generateNextRefNo();
+        if (refInput) refInput.value = initialRef;
         document.getElementById('new-priority').value = 'REGULAR';
         document.getElementById('new-subject').value = '';
 
@@ -4168,6 +4288,11 @@
         document.getElementById('new-remarks').value = '';
         newModal?.classList.remove('hidden');
         safeRenderIcons();
+
+        const globalNextRef = await fetchNextRefNoFromSupabase();
+        if (refInput && !newModal?.classList.contains('hidden') && refInput.value === initialRef) {
+          refInput.value = globalNextRef;
+        }
       };
       const closeNewModal = () => newModal?.classList.add('hidden');
 
@@ -4227,15 +4352,36 @@
           ],
         };
 
-        const saveResult = await saveDocToSupabase(newDoc);
-        if (!saveResult?.ok) return;
-        knownLatestTimestamps.set(newDoc.id, nowIso);
-        documents.unshift(newDoc);
-        saveDocumentsLocal();
-        closeNewModal();
-        renderDashboard();
-        showToast(`Created ${refNo} — opening print preview!`);
-        openPrintModal(newDoc.id, false, true);
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+
+        try {
+          let saveResult = await saveDocToSupabase(newDoc, { silentError: true });
+          if (!saveResult?.ok && /routing_documents_ref_no_key|duplicate key/i.test(saveResult?.error || '')) {
+            const freshRefNo = await fetchNextRefNoFromSupabase();
+            if (freshRefNo && freshRefNo !== newDoc.refNo) {
+              newDoc.refNo = freshRefNo;
+              const refInput = document.getElementById('new-ref-no');
+              if (refInput) refInput.value = freshRefNo;
+              saveResult = await saveDocToSupabase(newDoc);
+            } else {
+              showToast(`Cloud save failed: ${saveResult.error}. This change was not saved.`, 'warning');
+            }
+          } else if (!saveResult?.ok) {
+            showToast(`Cloud save failed: ${saveResult?.error || 'Unknown error'}. This change was not saved.`, 'warning');
+          }
+          if (!saveResult?.ok) return;
+
+          knownLatestTimestamps.set(newDoc.id, nowIso);
+          documents.unshift(newDoc);
+          saveDocumentsLocal();
+          closeNewModal();
+          renderDashboard();
+          showToast(`Created ${newDoc.refNo} — opening print preview!`);
+          openPrintModal(newDoc.id, false, true);
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
       });
 
       // Tracker Modal Close & Refresh
@@ -4440,10 +4586,21 @@
         const deleteResult = await deleteDocFromSupabase(targetId);
         if (!deleteResult?.ok) return;
         documents = documents.filter((d) => d.id !== targetId);
-        saveDocumentsLocal();
         closeDelModal();
-        closeTrackerModal();
-        renderDashboard();
+        if (isFocusedQrScanMode) {
+          activeTrackerDocId = null;
+          document.getElementById('tracker-modal')?.classList.add('hidden');
+          const nfMsg = document.getElementById('public-not-found-msg');
+          if (nfMsg) {
+            nfMsg.textContent = 'This routing slip has been permanently deleted from the PCA Region X registry.';
+          }
+          document.getElementById('public-not-found-view')?.classList.remove('hidden');
+          safeRenderIcons();
+        } else {
+          saveDocumentsLocal();
+          closeTrackerModal();
+          renderDashboard();
+        }
         showToast('Routing slip deleted.');
       });
 
@@ -4730,18 +4887,30 @@
             throw new Error('The name does not match this account. Check the registered name or contact the Admin.');
           }
           currentAuthUser = makeCurrentUser(authUser, profile);
+          document.getElementById('qr-login-screen')?.classList.add('hidden');
           activateFocusedQrScanMode(currentAuthUser);
           document.getElementById('qr-inline-login-form')?.reset();
           await loadFocusedScannedDocument(getTrackRefFromUrl());
-          showToast('Signed in! You can now edit or forward this scanned slip.');
+          showToast('Signed in! You will stay logged in on this device.');
         } catch (error) {
           if (client.auth) await client.auth.signOut();
           currentAuthUser = null;
           showAuthError('qr-login-error-msg', error.message || 'Unable to sign in. Check your credentials or contact the Admin.');
         } finally {
           if (submitBtn) submitBtn.disabled = false;
-          if (submitLabel) submitLabel.textContent = 'Sign In to Edit / Forward';
+          if (submitLabel) submitLabel.textContent = 'Sign In & Open Slip';
         }
+      });
+
+      document.getElementById('btn-qr-view-only')?.addEventListener('click', async () => {
+        document.getElementById('qr-login-screen')?.classList.add('hidden');
+        activatePublicTrackMode();
+        await handleDeepLinkTrack();
+        safeRenderIcons();
+      });
+
+      document.getElementById('btn-qr-open-login')?.addEventListener('click', () => {
+        showQrLoginScreen(getTrackRefFromUrl());
       });
 
       document.getElementById('btn-qr-signout')?.addEventListener('click', async () => {
@@ -4755,10 +4924,8 @@
         clearCachedDocumentsForStaff(staffIdToClear);
         currentAuthUser = null;
         documents = [];
-        activatePublicTrackMode();
-        await handleDeepLinkTrack();
-        safeRenderIcons();
-        showToast('Signed out. Switched back to View-Only Tracker.');
+        showQrLoginScreen(getTrackRefFromUrl());
+        showToast('Logged out.');
       });
 
       const showAuthTab = (tab) => {
@@ -4922,12 +5089,27 @@
           .select('first_name, last_name')
           .single();
         if (error) {
-          showToast(`Could not update your profile: ${error.message}`, 'warning');
+          const isDuplicateName = /duplicate key|staff_login_accounts_normalized_name_idx/i.test(error.message || '');
+          showToast(
+            isDuplicateName
+              ? 'That full name is already registered to another staff account. Please use a unique full name.'
+              : `Could not update your profile: ${error.message}`,
+            'warning'
+          );
           return;
         }
         currentAuthUser.firstName = data.first_name;
         currentAuthUser.lastName = data.last_name;
         currentAuthUser.fullName = `${data.first_name} ${data.last_name}`;
+        saveCachedProfile(currentAuthUser.staffId, {
+          user_id: currentAuthUser.staffId,
+          email: currentAuthUser.email,
+          first_name: data.first_name,
+          last_name: data.last_name,
+          unit_id: currentAuthUser.unitId,
+          role: currentAuthUser.role,
+          is_active: true,
+        });
         applyLoggedInUserUI(currentAuthUser);
         closeProfileModal();
         showToast(`Updated sender name to ${currentAuthUser.fullName}.`);
@@ -5154,9 +5336,7 @@
         if (hasTrackDeepLink()) {
           clearStaleStaffDocumentCaches();
           documents = [];
-          activatePublicTrackMode();
-          await handleDeepLinkTrack();
-          safeRenderIcons();
+          showQrLoginScreen(getTrackRefFromUrl());
           return;
         }
 
