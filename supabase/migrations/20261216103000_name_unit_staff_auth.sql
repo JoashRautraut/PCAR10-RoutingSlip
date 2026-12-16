@@ -61,7 +61,7 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.staff_verify_unit_pin(text, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.staff_verify_unit_pin(text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.staff_verify_unit_pin(text, text) TO service_role;
 
 ALTER TABLE public.staff_login_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_login_accounts ENABLE ROW LEVEL SECURITY;

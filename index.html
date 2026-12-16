@@ -205,8 +205,8 @@
         <h1 class="text-lg font-extrabold tracking-tight text-white mt-1.5">
           PCA Region X Routing System
         </h1>
-        <p class="text-xs text-emerald-100/85 mt-0.5">
-          Sign in using your registered name and Admin-issued password
+        <p id="auth-banner-subtitle" class="text-xs text-emerald-100/85 mt-0.5">
+          Sign in with your unique full name and your unit's 4-digit PIN
         </p>
 
         <!-- Auth Mode Switcher Tabs: Sign In | Register -->
@@ -238,21 +238,32 @@
             <label for="login-staff-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
               Registered Full Name <span class="text-red-500">*</span>
             </label>
-            <input id="login-staff-name" type="text" autocomplete="name" required
+            <input id="login-staff-name" type="text" autocomplete="name" required placeholder="e.g., Juan Dela Cruz"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition" />
           </div>
           <div>
             <label for="login-unit-pin" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              Admin-issued Password <span class="text-red-500">*</span>
+              4-Digit Unit PIN <span class="text-red-500">*</span>
             </label>
-            <input id="login-unit-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" minlength="4" maxlength="4" required
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition" />
+            <div class="relative">
+              <input id="login-unit-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" minlength="4" maxlength="4" required placeholder="••••"
+                class="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition" />
+              <button
+                id="btn-toggle-login-pin"
+                type="button"
+                aria-label="Show PIN"
+                class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 transition cursor-pointer"
+              >
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
           </div>
-          <p class="text-[11px] text-slate-400">The name must match the one saved during registration.</p>
+          <p class="text-[11px] text-slate-400">Enter the unique full name you registered and the 4-digit PIN given by the Admin for your unit.</p>
 
           <button
+            id="login-submit-btn"
             type="submit"
-            class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-md transition cursor-pointer"
+            class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-md transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <i data-lucide="log-in" class="w-4 h-4"></i>
             <span id="login-submit-label">Sign In to Dashboard</span>
@@ -276,21 +287,12 @@
       <!-- TAB 2: REGISTER STAFF -->
       <form id="register-account-form" class="hidden p-6 space-y-4">
         <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 leading-relaxed">
-          I-register ang iyong pangalan, unit, at ang 4-digit password na itinakda ng Admin para sa unit.
-        </div>
-
-        <div>
-          <label for="reg-unit-pin" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-            4-Digit Unit Password <span class="text-red-500">*</span>
-          </label>
-          <input id="reg-unit-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="new-password"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition" />
-          <p class="mt-1 text-[11px] text-slate-500">Gamitin ang unit password na itinakda ng Admin. Hindi kailangan ng Admin approval.</p>
+          I-register ang iyong unique full name at piliin ang iyong unit o probinsya. Ang 4-digit PIN ng iyong unit (ibibigay ng Admin) ang gagamitin mo sa Sign In.
         </div>
 
         <div>
           <label for="reg-full-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-            Full Name (Buong Pangalan) <span class="text-red-500">*</span>
+            Unique Full Name (Buong Pangalan) <span class="text-red-500">*</span>
           </label>
           <input
             id="reg-full-name"
@@ -300,6 +302,7 @@
             placeholder="e.g., Juan Dela Cruz"
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition"
           />
+          <p class="mt-1 text-[11px] text-slate-500">Dapat unique ang buong pangalan para magkakaiba ang bawat staff account.</p>
         </div>
 
         <div>
@@ -310,7 +313,7 @@
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition">
             <option value="">Select your unit or provincial office...</option>
           </select>
-          <p class="mt-1 text-[11px] text-slate-500">Ito ang magiging unit/province ng account pagkatapos ng Admin approval.</p>
+          <p class="mt-1 text-[11px] text-slate-500">Iisang 4-digit PIN lang bawat unit o probinsya ang gagamitin sa pag-Sign In. Walang kailangang Admin approval.</p>
         </div>
         <!-- Register Error Message -->
         <div id="register-error-msg" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700 flex items-center gap-2">
@@ -319,11 +322,12 @@
         </div>
 
         <button
+          id="register-submit-btn"
           type="submit"
-          class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-md transition cursor-pointer"
+          class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-md transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <i data-lucide="user-check" class="w-4 h-4"></i>
-          <span>Create Account</span>
+          <span id="register-submit-label">Create Account</span>
         </button>
       </form>
     </div>
@@ -1315,7 +1319,7 @@
       </div>
       <div class="p-5 overflow-y-auto space-y-4">
         <p class="text-xs leading-relaxed text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-3">
-          Set the 4-digit password for each unit or province. Staff can create their own account immediately using the unit name and this password. No Admin approval is required.
+          Set or update the shared 4-digit PIN for each unit or province. Staff only enter a unique full name and unit to register, and everyone in the same unit signs in with that unit's 4-digit PIN.
         </p>
         <form id="staff-unit-pin-form" class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 rounded-xl border border-slate-200 p-3">
           <label class="sr-only" for="staff-unit-pin-unit">Unit, province, or Admin</label>
@@ -1323,7 +1327,17 @@
             <option value="">Choose unit/province...</option>
           </select>
           <label class="sr-only" for="staff-unit-pin-value">New PIN</label>
-          <input id="staff-unit-pin-value" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="new-password" placeholder="4-digit PIN" class="min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800" />
+          <div class="relative min-w-0">
+            <input id="staff-unit-pin-value" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="new-password" placeholder="4-digit PIN" class="w-full min-w-0 px-3 py-2 pr-9 rounded-lg border border-slate-300 bg-white text-xs text-slate-800" />
+            <button
+              id="btn-toggle-admin-pin"
+              type="button"
+              aria-label="Show PIN"
+              class="absolute inset-y-0 right-0 px-2.5 flex items-center text-slate-400 hover:text-slate-600 transition cursor-pointer"
+            >
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
           <button type="submit" class="px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-700 text-white hover:bg-emerald-800">Set PIN</button>
         </form>
         <div id="staff-admin-list" class="space-y-2"></div>
@@ -3795,6 +3809,25 @@
       const tabRegister = document.getElementById('auth-tab-register');
       const panelSignIn = document.getElementById('auth-panel-signin');
       const formRegister = document.getElementById('register-account-form');
+      const bannerSubtitle = document.getElementById('auth-banner-subtitle');
+
+      const bindPinVisibilityToggle = (buttonId, inputId) => {
+        const button = document.getElementById(buttonId);
+        const input = document.getElementById(inputId);
+        if (!button || !input) return;
+        button.addEventListener('click', () => {
+          const showing = input.type === 'text';
+          input.type = showing ? 'password' : 'text';
+          button.setAttribute('aria-label', showing ? 'Show PIN' : 'Hide PIN');
+          const iconEl = button.querySelector('i, svg');
+          if (iconEl) {
+            iconEl.outerHTML = `<i data-lucide="${showing ? 'eye' : 'eye-off'}" class="${buttonId === 'btn-toggle-admin-pin' ? 'w-3.5 h-3.5' : 'w-4 h-4'}"></i>`;
+            safeRenderIcons();
+          }
+        });
+      };
+      bindPinVisibilityToggle('btn-toggle-login-pin', 'login-unit-pin');
+      bindPinVisibilityToggle('btn-toggle-admin-pin', 'staff-unit-pin-value');
 
       const showAuthTab = (tab) => {
         document.getElementById('login-error-msg')?.classList.add('hidden');
@@ -3804,6 +3837,11 @@
         tabSignIn.className = `flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold ${registering ? 'text-emerald-100 hover:bg-white/10' : 'bg-amber-400 text-slate-950 shadow-xs'} transition cursor-pointer`;
         panelSignIn?.classList.toggle('hidden', registering);
         formRegister?.classList.toggle('hidden', !registering);
+        if (bannerSubtitle) {
+          bannerSubtitle.textContent = registering
+            ? 'Register your unique full name and select your unit or province'
+            : "Sign in with your unique full name and your unit's 4-digit PIN";
+        }
         safeRenderIcons();
       };
 
@@ -3821,6 +3859,11 @@
           return;
         }
 
+        const submitBtn = document.getElementById('login-submit-btn');
+        const submitLabel = document.getElementById('login-submit-label');
+        if (submitBtn) submitBtn.disabled = true;
+        if (submitLabel) submitLabel.textContent = 'Signing in...';
+
         try {
           const response = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-clean`, {
             method: 'POST',
@@ -3836,7 +3879,7 @@
             }),
           });
           const result = await response.json();
-          if (!response.ok || !result.ok) throw new Error(result.error || 'Name, unit, or password is incorrect.');
+          if (!response.ok || !result.ok) throw new Error(result.error || 'Name or unit PIN is incorrect.');
           const { error: sessionError } = await client.auth.setSession({
             access_token: result.access_token,
             refresh_token: result.refresh_token,
@@ -3858,6 +3901,9 @@
         } catch (error) {
           if (client.auth) await client.auth.signOut();
           showAuthError('login-error-msg', error.message || 'Unable to sign in. Check your credentials or contact the Admin.');
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+          if (submitLabel) submitLabel.textContent = 'Sign In to Dashboard';
         }
       });
 
@@ -3866,17 +3912,12 @@
         document.getElementById('register-error-msg')?.classList.add('hidden');
         const fullName = document.getElementById('reg-full-name').value.trim().replace(/\s+/g, ' ');
         const requestedUnitId = document.getElementById('reg-requested-unit').value;
-        const unitPassword = document.getElementById('reg-unit-pin').value;
-        if (!fullName) {
-          showAuthError('register-error-msg', 'Please enter your full name.');
+        if (fullName.length < 3) {
+          showAuthError('register-error-msg', 'Please enter your full name (at least 3 characters).');
           return;
         }
         if (!requestedUnitId) {
           showAuthError('register-error-msg', 'Please choose your unit or province.');
-          return;
-        }
-        if (!/^[0-9]{4}$/.test(unitPassword)) {
-          showAuthError('register-error-msg', 'The unit password must be exactly 4 digits.');
           return;
         }
         const client = initSupabaseClient();
@@ -3884,6 +3925,11 @@
           showAuthError('register-error-msg', 'Supabase Auth is unavailable. Check your connection and configuration.');
           return;
         }
+
+        const submitBtn = document.getElementById('register-submit-btn');
+        const submitLabel = document.getElementById('register-submit-label');
+        if (submitBtn) submitBtn.disabled = true;
+        if (submitLabel) submitLabel.textContent = 'Creating Account...';
 
         try {
           const response = await fetch(`${SUPABASE_URL}/functions/v1/staff-auth-clean`, {
@@ -3897,16 +3943,23 @@
               action: 'staff-register',
               full_name: fullName,
               unit_id: requestedUnitId,
-              password: unitPassword,
             }),
           });
           const result = await response.json();
           if (!response.ok || !result.ok) throw new Error(result.error || 'Could not create the staff account.');
           formRegister.reset();
+          const loginNameInput = document.getElementById('login-staff-name');
+          const loginPinInput = document.getElementById('login-unit-pin');
+          if (loginNameInput) loginNameInput.value = fullName;
+          if (loginPinInput) loginPinInput.value = '';
           showAuthTab('signin');
-          showToast('Account created. You can sign in now.');
+          loginPinInput?.focus();
+          showToast("Account created! Enter your unit's 4-digit PIN to sign in.");
         } catch (error) {
           showAuthError('register-error-msg', error.message || 'Could not create the account.');
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+          if (submitLabel) submitLabel.textContent = 'Create Account';
         }
       });
 
@@ -4014,7 +4067,7 @@
           });
           if (error) throw error;
           document.getElementById('staff-unit-pin-value').value = '';
-          showToast(unitId === 'ADMIN' ? 'Admin PIN updated.' : 'Unit PIN updated for new accounts. Existing accounts keep their current PIN.');
+          showToast(unitId === 'ADMIN' ? 'Admin PIN updated.' : 'Unit PIN saved! All staff in this unit can now sign in with the new 4-digit PIN.');
         } catch (error) {
           showToast(`Could not update signup PIN: ${error.message}`, 'warning');
         }
