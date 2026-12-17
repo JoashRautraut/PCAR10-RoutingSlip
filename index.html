@@ -4,12 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PCA Region X — Digital Routing Slip & Document Monitoring System</title>
-  <!-- Inline PCA Green & Gold Favicon -->
-  <link
-    rel="icon"
-    type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314532d'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%2315803d'/%3E%3Cpath d='M32,12 A20,20 0 0,0 32,52 Z' fill='%23facc15'/%3E%3C/svg%3E"
-  />
+  <!-- Official DA & PCA Logo Favicon & PWA Meta -->
+  <link rel="icon" type="image/png" href="./da-pca-logo.png?v=2" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#14532d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PCA R10 Routing" />
   <!-- Suppress Tailwind CDN production console notice before loading Tailwind -->
   <script>
     (function () {
@@ -145,6 +148,9 @@
       .no-print {
         display: none !important;
       }
+      body::before {
+        display: none !important;
+      }
       @page {
         size: A4 portrait;
         margin: 0;
@@ -232,37 +238,68 @@
     body.qr-readonly-mode #public-readonly-footer {
       order: 30;
     }
+
+    /* Crisp full-clarity coconut palm background */
+    body.pca-bg-enabled {
+      position: relative;
+      isolation: isolate;
+    }
+    body.pca-bg-enabled::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url('./pca-coconut-bg.jpg?v=2');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      opacity: 1;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .pca-auth-bg {
+      isolation: isolate;
+    }
+    .pca-auth-bg::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url('./pca-coconut-bg.jpg?v=2');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      opacity: 1;
+      pointer-events: none;
+      z-index: -1;
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased print-mode-single">
+<body class="pca-bg-enabled min-h-screen flex flex-col bg-slate-50/90 text-slate-800 antialiased print-mode-single">
 
   <!-- ==================== SUPABASE AUTH LOGIN & STAFF REGISTRATION SCREEN ==================== -->
-  <div id="login-screen" class="fixed inset-0 z-50 bg-gradient-to-br from-[#0f3d21] via-[#14532d] to-[#166534] flex items-center justify-center p-4 overflow-y-auto">
+  <div id="login-screen" class="pca-auth-bg fixed inset-0 z-50 bg-black/25 flex items-center justify-center p-4 overflow-y-auto">
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-emerald-900/20 overflow-hidden my-auto">
       <!-- Top Agency Banner -->
-      <div class="bg-[#14532d] text-white px-6 py-5 text-center relative overflow-hidden">
+      <div class="bg-gradient-to-r from-white via-emerald-50/90 to-amber-50/80 text-slate-900 border-b-[3px] border-[#14532d] px-6 py-5 text-center relative overflow-hidden">
         <div class="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-amber-400/15 pointer-events-none"></div>
         <div class="absolute -left-8 -bottom-8 w-24 h-24 rounded-full bg-emerald-400/15 pointer-events-none"></div>
 
-        <div class="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center mx-auto mb-2.5 shadow-inner select-none">
-          <i data-lucide="shield-check" class="w-6 h-6 text-amber-300"></i>
-        </div>
-        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-400/20 text-amber-200 border border-amber-300/30">
+        <img src="./da-pca-logo.png" alt="DA - Philippine Coconut Authority Logo" class="h-16 w-auto object-contain mx-auto mb-2.5 select-none" />
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
           Bagong Pilipinas &bull; Region X
         </span>
-        <h1 class="text-lg font-extrabold tracking-tight text-white mt-1.5">
+        <h1 class="text-lg font-extrabold tracking-tight text-[#14532d] mt-1.5">
           PCA Region X Routing System
         </h1>
-        <p id="auth-banner-subtitle" class="text-xs text-emerald-100/85 mt-0.5">
+        <p id="auth-banner-subtitle" class="text-xs text-slate-600 font-medium mt-0.5">
           Sign in with your unique full name and your unit's 4-digit PIN
         </p>
 
         <!-- Auth Mode Switcher Tabs: Sign In | Register -->
-        <div class="mt-4 inline-flex w-full rounded-xl bg-black/20 p-1 gap-1 border border-white/15">
+        <div class="mt-4 inline-flex w-full rounded-xl bg-slate-100/90 p-1 gap-1 border border-emerald-200/80">
           <button
             id="auth-tab-signin"
             type="button"
-            class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 shadow-xs transition cursor-pointer"
+            class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold bg-[#14532d] text-white shadow-xs transition cursor-pointer"
           >
             <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
             <span>Sign In</span>
@@ -270,7 +307,7 @@
           <button
             id="auth-tab-register"
             type="button"
-            class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold text-emerald-100 hover:bg-white/10 transition cursor-pointer"
+            class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-emerald-100/70 transition cursor-pointer"
           >
             <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
             <span>Register Staff</span>
@@ -382,22 +419,20 @@
   </div>
 
   <!-- ==================== DEDICATED QR SCAN LOGIN PAGE (MOBILE / PHONE) ==================== -->
-  <div id="qr-login-screen" class="fixed inset-0 z-50 hidden bg-gradient-to-br from-[#0f3d21] via-[#14532d] to-[#166534] flex items-center justify-center p-4 overflow-y-auto">
+  <div id="qr-login-screen" class="pca-auth-bg fixed inset-0 z-50 hidden bg-black/25 flex items-center justify-center p-4 overflow-y-auto">
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-emerald-900/20 overflow-hidden my-auto">
-      <div class="bg-[#14532d] text-white px-6 py-5 text-center relative overflow-hidden">
+      <div class="bg-gradient-to-r from-white via-emerald-50/90 to-amber-50/80 text-slate-900 border-b-[3px] border-[#14532d] px-6 py-5 text-center relative overflow-hidden">
         <div class="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-amber-400/15 pointer-events-none"></div>
         <div class="absolute -left-8 -bottom-8 w-24 h-24 rounded-full bg-emerald-400/15 pointer-events-none"></div>
 
-        <div class="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center mx-auto mb-2.5 shadow-inner select-none">
-          <i data-lucide="qr-code" class="w-6 h-6 text-amber-300"></i>
-        </div>
-        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-400/20 text-amber-200 border border-amber-300/30">
+        <img src="./da-pca-logo.png" alt="DA - Philippine Coconut Authority Logo" class="h-16 w-auto object-contain mx-auto mb-2.5 select-none" />
+        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
           QR Scan &bull; <span id="qr-login-ref-badge">Routing Slip</span>
         </span>
-        <h1 class="text-lg font-extrabold tracking-tight text-white mt-1.5">
+        <h1 class="text-lg font-extrabold tracking-tight text-[#14532d] mt-1.5">
           Staff Login — Scanned Slip
         </h1>
-        <p class="text-xs text-emerald-100/85 mt-0.5">
+        <p class="text-xs text-slate-600 font-medium mt-0.5">
           Mag-sign in nang isang beses sa device na ito para direkta nang maka-forward sa mga susunod na scan.
         </p>
       </div>
@@ -453,25 +488,23 @@
   </div>
 
   <!-- ==================== TOP NAVIGATION HEADER ==================== -->
-  <header class="bg-[#14532d] text-white shadow-md sticky top-0 z-30">
+  <header class="bg-gradient-to-r from-white/90 via-emerald-50/80 to-amber-50/75 text-slate-900 border-b-[3px] border-[#14532d] shadow-sm sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <!-- Brand / Agency Title -->
         <div class="flex items-center gap-3.5">
-          <div class="w-11 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 shadow-inner">
-            <i data-lucide="file-check-2" class="w-6 h-6 text-amber-300"></i>
-          </div>
+          <img src="./da-pca-logo.png" alt="DA - Philippine Coconut Authority Logo" class="h-12 sm:h-14 w-auto object-contain shrink-0" />
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight text-white">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight text-[#14532d]">
                 PCA Region X — Digital Routing Slip &amp; Document Monitoring System
               </h1>
-              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30">
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
                 Bagong Pilipinas
               </span>
             </div>
-            <p class="text-xs text-emerald-100/90 mt-0.5 flex items-center gap-1.5">
-              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+            <p class="text-xs text-slate-600 font-medium mt-0.5 flex items-center gap-1.5">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#14532d] shrink-0"></i>
               <span>Zone 3, Poblacion, El Salvador City, Misamis Oriental, 9017</span>
             </p>
           </div>
@@ -480,12 +513,12 @@
         <!-- Header Actions -->
         <div class="flex items-center gap-2 self-start lg:self-auto flex-wrap">
           <!-- My Unit Station Selector (For Incoming Document Sound & Popup Alerts) -->
-          <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs bg-white/10 border border-white/15">
-            <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
-            <label for="my-unit-station" class="text-emerald-100/90 font-medium hidden sm:inline">Alert Unit:</label>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs bg-white/95 border border-emerald-200/90 text-slate-700 shadow-2xs">
+            <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+            <label for="my-unit-station" class="text-slate-600 font-medium hidden sm:inline">Alert Unit:</label>
             <select
               id="my-unit-station"
-              class="bg-transparent text-white font-bold text-xs focus:outline-none cursor-pointer"
+              class="bg-transparent text-[#14532d] font-bold text-xs focus:outline-none cursor-pointer"
               title="Select your unit to receive sound & popup alerts when a document is routed to you"
             >
               <option value="ALL" class="text-slate-900">All Units</option>
@@ -501,17 +534,27 @@
           <!-- Automatic Live DB Status Badge -->
           <span
             id="db-status-badge"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 text-emerald-50 border border-white/15 select-none"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/95 text-[#14532d] border border-emerald-200/90 shadow-2xs select-none"
             title="Supabase connection status"
           >
-            <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
             <span id="cloud-status-label">Connecting...</span>
           </span>
 
           <button
+            id="btn-install-pwa"
+            type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-100 hover:bg-amber-200/90 text-amber-950 border border-amber-300 transition cursor-pointer"
+            title="Install PCA Region X Routing System as a Mobile / Desktop App"
+          >
+            <i data-lucide="smartphone" class="w-4 h-4"></i>
+            <span>Install App</span>
+          </button>
+
+          <button
             id="btn-manage-staff"
             type="button"
-            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 shadow-2xs transition cursor-pointer"
           >
             <i data-lucide="users-round" class="w-4 h-4"></i>
             <span>Manage Staff</span>
@@ -520,7 +563,7 @@
           <button
             id="btn-admin-completed-reports"
             type="button"
-            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 border border-emerald-300/30 transition cursor-pointer"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-100 hover:bg-emerald-200/80 text-[#14532d] border border-emerald-300 transition cursor-pointer"
             title="View Completed Documents &amp; Export to Excel (.xlsx)"
           >
             <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
@@ -530,7 +573,7 @@
           <button
             id="btn-admin-yearly-analytics"
             type="button"
-            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-300/30 transition cursor-pointer"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-sky-100 hover:bg-sky-200/80 text-sky-900 border border-sky-300 transition cursor-pointer"
             title="View Whole-Year Routing Analytics Pie Chart"
           >
             <i data-lucide="pie-chart" class="w-4 h-4"></i>
@@ -541,22 +584,22 @@
           <button
             id="btn-open-new-modal"
             type="button"
-            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm transition cursor-pointer"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-sm transition cursor-pointer"
           >
             <i data-lucide="plus-circle" class="w-4 h-4"></i>
             <span>New Routing Slip</span>
           </button>
 
           <!-- Logged-In User Badge, Edit Profile & Logout -->
-          <div class="inline-flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-xl bg-black/20 border border-white/15 text-xs">
+          <div class="inline-flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-xl bg-white/95 border border-emerald-200/90 shadow-2xs text-xs">
             <div class="leading-tight text-left">
-              <p id="header-user-name" class="font-bold text-white text-[11px]">Staff</p>
-              <p id="header-user-unit" class="text-[10px] text-amber-300 font-semibold">Unit</p>
+              <p id="header-user-name" class="font-bold text-slate-900 text-[11px]">Staff</p>
+              <p id="header-user-unit" class="text-[10px] text-[#14532d] font-bold">Unit</p>
             </div>
             <button
               id="btn-edit-profile"
               type="button"
-              class="p-1.5 rounded-lg bg-white/10 hover:bg-amber-400/90 hover:text-slate-950 text-white transition cursor-pointer"
+              class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 transition cursor-pointer"
               title="Edit Name & Sender Info"
             >
               <i data-lucide="user-pen" class="w-3.5 h-3.5"></i>
@@ -564,7 +607,7 @@
             <button
               id="btn-logout"
               type="button"
-              class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/80 text-white text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+              class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer"
               title="Sign Out / Switch Staff"
             >
               <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
@@ -651,7 +694,7 @@
               <span id="arta-overdue-count-badge" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-600 text-white">0 Overdue</span>
             </div>
             <p id="arta-overdue-summary" class="text-xs text-rose-800 mt-0.5">
-              One or more active documents have exceeded their ARTA processing window (Lagpas 3, 7, or 20 Days deadline).
+              One or more active documents have exceeded their ARTA processing window (Lagpas 3, 7, or 20 Working Days, Mon–Fri).
             </p>
           </div>
         </div>
@@ -1079,9 +1122,9 @@
               </label>
               <select id="edit-doc-priority"
                 class="w-full sm:w-auto px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600">
-                <option value="ARTA_20D">20 Days — Highly Technical (Default)</option>
-                <option value="ARTA_7D">7 Days — Complex</option>
-                <option value="ARTA_3D">3 Days — Simple</option>
+                <option value="ARTA_20D">20 Working Days (Mon–Fri) — Highly Technical (Default)</option>
+                <option value="ARTA_7D">7 Working Days (Mon–Fri) — Complex</option>
+                <option value="ARTA_3D">3 Working Days (Mon–Fri) — Simple</option>
               </select>
             </div>
             <div class="flex items-center justify-end gap-2">
@@ -1214,14 +1257,23 @@
               </p>
             </div>
 
-            <div id="route-completed-wrapper" class="flex items-center justify-between bg-emerald-50/70 border border-emerald-200/70 rounded-xl px-4 py-3">
-              <label for="route-mark-completed" class="flex items-center gap-2.5 cursor-pointer select-none">
-                <input
-                  id="route-mark-completed"
-                  type="checkbox"
-                  class="w-4 h-4 rounded text-[#14532d] focus:ring-emerald-600 border-slate-300 cursor-pointer"
-                />
-                <span class="text-xs font-semibold text-[#14532d]">Mark document as Completed / Filed upon logging</span>
+            <div id="route-completed-wrapper" class="rounded-xl border-2 border-emerald-500 bg-emerald-100/85 hover:bg-emerald-100 px-4 py-3.5 shadow-sm transition">
+              <label for="route-mark-completed" class="flex items-center justify-between gap-3 cursor-pointer select-none">
+                <div class="flex items-center gap-3 min-w-0">
+                  <input
+                    id="route-mark-completed"
+                    type="checkbox"
+                    class="w-5 h-5 rounded accent-[#14532d] text-[#14532d] focus:ring-2 focus:ring-emerald-600 border-2 border-emerald-700 cursor-pointer shrink-0"
+                  />
+                  <div class="w-8 h-8 rounded-lg bg-[#14532d] text-white flex items-center justify-center shrink-0">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-extrabold text-[#14532d] leading-tight">Mark Document as Completed / Filed</p>
+                    <p class="text-[11px] font-medium text-emerald-900 mt-0.5">Check this box if the document is finalized &amp; archived upon logging.</p>
+                  </div>
+                </div>
+                <span id="route-completed-pill" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white text-[#14532d] border border-emerald-400 shrink-0">FINALIZE</span>
               </label>
             </div>
 
@@ -1339,9 +1391,9 @@
               required
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
             >
-              <option value="ARTA_20D" selected>20 Days — Highly Technical (Default)</option>
-              <option value="ARTA_7D">7 Days — Complex</option>
-              <option value="ARTA_3D">3 Days — Simple</option>
+              <option value="ARTA_20D" selected>20 Working Days (Mon–Fri) — Highly Technical (Default)</option>
+              <option value="ARTA_7D">7 Working Days (Mon–Fri) — Complex</option>
+              <option value="ARTA_3D">3 Working Days (Mon–Fri) — Simple</option>
             </select>
           </div>
 
@@ -1906,12 +1958,12 @@
       { no: 16, text: 'Dispatch to Addressee' },
     ];
 
-    // ARTA Priority Windows (in hours)
+    // ARTA Priority Windows (Working Days Mon-Fri, in hours)
     const DEFAULT_ARTA_PRIORITY = 'ARTA_20D';
     const PRIORITY_CONFIG = {
-      ARTA_20D: { label: '20 Days (Highly Technical)', maxHours: 480, days: 20, badgeClass: 'bg-slate-100 text-slate-700 border-slate-200' },
-      ARTA_7D: { label: '7 Days (Complex)', maxHours: 168, days: 7, badgeClass: 'bg-amber-100 text-amber-800 border-amber-300' },
-      ARTA_3D: { label: '3 Days (Simple)', maxHours: 72, days: 3, badgeClass: 'bg-rose-100 text-rose-800 border-rose-300' },
+      ARTA_20D: { label: '20 Working Days (Highly Technical)', maxHours: 480, days: 20, badgeClass: 'bg-slate-100 text-slate-700 border-slate-200' },
+      ARTA_7D: { label: '7 Working Days (Complex)', maxHours: 168, days: 7, badgeClass: 'bg-amber-100 text-amber-800 border-amber-300' },
+      ARTA_3D: { label: '3 Working Days (Simple)', maxHours: 72, days: 3, badgeClass: 'bg-rose-100 text-rose-800 border-rose-300' },
     };
 
     const DEFAULT_LETTERHEAD_BG = 'Blue Cute Illustrative Baptism Invitation.png';
@@ -1945,6 +1997,7 @@
     let pendingQueueIds = new Set();
     let isFlushingPendingQueue = false;
     let lastCloudSearchTerm = '';
+    let deferredPwaInstallPrompt = null;
     let activeTrackerDocId = null;
     let activePrintDocId = null;
     let printMode = 'single'; // 'single' | 'batch'
@@ -2481,15 +2534,61 @@
       return DEFAULT_ARTA_PRIORITY;
     }
 
+    function computeWorkingElapsedMs(startMs, endMs) {
+      if (!startMs || !endMs || endMs <= startMs) return 0;
+      const MS_PER_DAY = 24 * 60 * 60 * 1000;
+      const startDate = new Date(startMs);
+      const endDate = new Date(endMs);
+      const startMid = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()).getTime();
+      const endMid = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()).getTime();
+
+      if (startMid === endMid) {
+        const dow = startDate.getDay();
+        return dow !== 0 && dow !== 6 ? endMs - startMs : 0;
+      }
+
+      let totalMs = 0;
+      const startDow = startDate.getDay();
+      if (startDow !== 0 && startDow !== 6) {
+        const nextMid = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + 1).getTime();
+        totalMs += Math.max(0, nextMid - startMs);
+      }
+
+      const endDow = endDate.getDay();
+      if (endDow !== 0 && endDow !== 6) {
+        totalMs += Math.max(0, endMs - endMid);
+      }
+
+      const cursor = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + 1);
+      const totalMiddleDays = Math.round((endMid - cursor.getTime()) / MS_PER_DAY);
+      if (totalMiddleDays > 0) {
+        const fullWeeks = Math.floor(totalMiddleDays / 7);
+        totalMs += fullWeeks * 5 * MS_PER_DAY;
+        const remainder = totalMiddleDays % 7;
+        let dow = cursor.getDay();
+        for (let i = 0; i < remainder; i += 1) {
+          if (dow !== 0 && dow !== 6) {
+            totalMs += MS_PER_DAY;
+          }
+          dow = (dow + 1) % 7;
+        }
+      }
+      return totalMs;
+    }
+
     function getDocArtaStatus(doc) {
       const priorityKey = getDocPriority(doc);
       const cfg = PRIORITY_CONFIG[priorityKey] || PRIORITY_CONFIG[DEFAULT_ARTA_PRIORITY];
       const startTime = new Date(doc.updatedAt || doc.createdAt || Date.now()).getTime();
       const endTime = doc.status === 'COMPLETED' ? new Date(doc.updatedAt || Date.now()).getTime() : Date.now();
-      const elapsedMs = Math.max(0, endTime - startTime);
+      const elapsedMs = computeWorkingElapsedMs(startTime, endTime);
       const elapsedHours = elapsedMs / (1000 * 60 * 60);
       const isOverdue = doc.status !== 'COMPLETED' && elapsedHours > cfg.maxHours;
-      const overdueLabel = isOverdue ? `Lagpas ${cfg.days} Days na!` : 'Lagpas Deadline na!';
+      const overdueLabel = isOverdue ? `Lagpas ${cfg.days} Working Days na!` : 'Lagpas Deadline na!';
+      const elapsedText =
+        elapsedMs === 0 && endTime > startTime
+          ? '0m (Weekend)'
+          : `${formatDurationHuman(elapsedMs)} (Mon–Fri)`;
 
       return {
         priorityKey,
@@ -2497,7 +2596,7 @@
         badgeClass: cfg.badgeClass,
         maxHours: cfg.maxHours,
         elapsedMs,
-        elapsedText: formatDurationHuman(elapsedMs),
+        elapsedText,
         isOverdue,
         overdueLabel,
       };
@@ -2696,7 +2795,7 @@
       const badge = document.getElementById('db-status-badge');
       if (!dot || !label) return;
       if (connected) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
         label.textContent = isRealtimeSubscribed ? 'Live Sync ON' : 'Cloud Sync ON';
         label.title = isRealtimeSubscribed
           ? 'Real-time sync active with Supabase.'
@@ -2705,8 +2804,8 @@
       } else {
         const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
         dot.className = isOffline
-          ? 'w-2 h-2 rounded-full bg-rose-400'
-          : 'w-2 h-2 rounded-full bg-amber-400';
+          ? 'w-2 h-2 rounded-full bg-rose-500'
+          : 'w-2 h-2 rounded-full bg-amber-500';
         label.textContent = isOffline ? 'Offline Mode' : 'Local Mode';
         label.title =
           detail ||
@@ -4392,6 +4491,29 @@
     // =========================================================================
     // 7. DOCUMENT TRACKER MODAL & INTERACTIVE METRO ROADMAP
     // =========================================================================
+    function syncRouteCompletedVisual() {
+      const checkbox = document.getElementById('route-mark-completed');
+      const wrap = document.getElementById('route-completed-wrapper');
+      const pill = document.getElementById('route-completed-pill');
+      const submitLabel = document.getElementById('btn-submit-route-label');
+      const checked = Boolean(checkbox?.checked);
+
+      if (wrap) {
+        wrap.className = checked
+          ? 'rounded-xl border-2 border-[#14532d] bg-emerald-200/90 ring-2 ring-emerald-500/40 px-4 py-3.5 shadow-sm transition'
+          : 'rounded-xl border-2 border-emerald-500 bg-emerald-100/85 hover:bg-emerald-100 px-4 py-3.5 shadow-sm transition';
+      }
+      if (pill) {
+        pill.textContent = checked ? '✓ COMPLETED' : 'FINALIZE';
+        pill.className = checked
+          ? 'px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#14532d] text-white border border-[#14532d] shrink-0'
+          : 'px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white text-[#14532d] border border-emerald-400 shrink-0';
+      }
+      if (submitLabel && routeFormMode === 'forward') {
+        submitLabel.textContent = checked ? 'Complete & File Document' : 'Log Routing Movement';
+      }
+    }
+
     function setRouteFormMode(mode, doc) {
       routeFormMode = mode;
       const forwardTab = document.getElementById('tab-mode-forward');
@@ -4435,6 +4557,7 @@
           document.getElementById('route-action-no').value = '2';
         }
       }
+      syncRouteCompletedVisual();
     }
 
     function renderRoadmapOnly(doc) {
@@ -4786,6 +4909,7 @@
           document.getElementById('route-recipient').value = '';
           document.getElementById('route-remarks').value = '';
           document.getElementById('route-mark-completed').checked = false;
+          syncRouteCompletedVisual();
           document.getElementById('route-date').value = getCurrentDateInput();
           document.getElementById('route-time').value = getCurrentTimeInput();
           document.getElementById('tab-forward-label').textContent = isReturned
@@ -5581,6 +5705,20 @@
       document.getElementById('btn-flush-pending-queue')?.addEventListener('click', () => {
         void flushPendingQueue(true);
       });
+      document.getElementById('btn-install-pwa')?.addEventListener('click', async () => {
+        if (!deferredPwaInstallPrompt) return;
+        const promptEvent = deferredPwaInstallPrompt;
+        deferredPwaInstallPrompt = null;
+        try {
+          await promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          if (choice?.outcome === 'accepted') {
+            document.getElementById('btn-install-pwa')?.classList.add('hidden');
+          }
+        } catch (err) {
+          // Ignore dismissed or unsupported prompt errors
+        }
+      });
 
       // Search & Status Filter (debounced search + automatic cloud search fallback)
       document.getElementById('search-input')?.addEventListener('input', (e) => {
@@ -5897,6 +6035,7 @@
         const doc = documents.find((d) => d.id === activeTrackerDocId);
         setRouteFormMode('return', doc);
       });
+      document.getElementById('route-mark-completed')?.addEventListener('change', syncRouteCompletedVisual);
 
       document.getElementById('btn-toggle-edit-doc')?.addEventListener('click', () => {
         const doc = documents.find((d) => d.id === activeTrackerDocId);
@@ -6472,8 +6611,8 @@
         document.getElementById('login-error-msg')?.classList.add('hidden');
         document.getElementById('register-error-msg')?.classList.add('hidden');
         const registering = tab === 'register';
-        tabRegister.className = `flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold ${registering ? 'bg-amber-400 text-slate-950 shadow-xs' : 'text-emerald-100 hover:bg-white/10'} transition cursor-pointer`;
-        tabSignIn.className = `flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold ${registering ? 'text-emerald-100 hover:bg-white/10' : 'bg-amber-400 text-slate-950 shadow-xs'} transition cursor-pointer`;
+        tabRegister.className = `flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold ${registering ? 'bg-[#14532d] text-white shadow-xs' : 'text-slate-600 hover:bg-emerald-100/70'} transition cursor-pointer`;
+        tabSignIn.className = `flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold ${registering ? 'text-slate-600 hover:bg-emerald-100/70' : 'bg-[#14532d] text-white shadow-xs'} transition cursor-pointer`;
         panelSignIn?.classList.toggle('hidden', registering);
         formRegister?.classList.toggle('hidden', !registering);
         if (bannerSubtitle) {
@@ -6776,6 +6915,22 @@
       console.error('Runtime error:', e.error || e.message);
       showCrashRecoveryBanner('A display glitch was caught safely. Click Reload to recover.');
     });
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPwaInstallPrompt = e;
+      document.getElementById('btn-install-pwa')?.classList.remove('hidden');
+      safeRenderIcons();
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredPwaInstallPrompt = null;
+      document.getElementById('btn-install-pwa')?.classList.add('hidden');
+      showToast('PCA Region X Routing App installed!');
+    });
+    if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+      });
+    }
 
     document.addEventListener('DOMContentLoaded', async () => {
       try {
