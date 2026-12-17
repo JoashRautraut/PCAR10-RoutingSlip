@@ -4,15 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PCA Region X — Digital Routing Slip & Document Monitoring System</title>
-  <!-- Official DA & PCA Logo Favicon & PWA Meta -->
+  <!-- Official DA & PCA Logo Favicon -->
   <link rel="icon" type="image/png" href="./da-pca-logo.png?v=2" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#14532d" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="PCA R10 Routing" />
+  <link rel="apple-touch-icon" href="./da-pca-logo.png?v=2" />
   <!-- Suppress Tailwind CDN production console notice before loading Tailwind -->
   <script>
     (function () {
@@ -193,6 +187,9 @@
     body.qr-readonly-mode #outgoing-readonly-notice,
     body.qr-readonly-mode #admin-completed-modal,
     body.qr-readonly-mode #admin-yearly-modal,
+    body.qr-readonly-mode #mobile-kpi-modal,
+    body.qr-readonly-mode #mobile-bottom-dock-wrap,
+    body.qr-readonly-mode #mobile-account-modal,
     body.qr-readonly-mode #qr-scan-user-bar,
     body.qr-readonly-mode #qr-login-screen {
       display: none !important;
@@ -210,6 +207,9 @@
     body.qr-scan-mode #staff-admin-modal,
     body.qr-scan-mode #admin-completed-modal,
     body.qr-scan-mode #admin-yearly-modal,
+    body.qr-scan-mode #mobile-kpi-modal,
+    body.qr-scan-mode #mobile-bottom-dock-wrap,
+    body.qr-scan-mode #mobile-account-modal,
     body.qr-scan-mode #incoming-alert-popup,
     body.qr-scan-mode #tracker-backdrop,
     body.qr-readonly-mode #tracker-backdrop {
@@ -489,29 +489,40 @@
 
   <!-- ==================== TOP NAVIGATION HEADER ==================== -->
   <header class="bg-gradient-to-r from-white/90 via-emerald-50/80 to-amber-50/75 text-slate-900 border-b-[3px] border-[#14532d] shadow-sm sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 md:py-3.5">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <!-- Brand / Agency Title -->
-        <div class="flex items-center gap-3.5">
-          <img src="./da-pca-logo.png" alt="DA - Philippine Coconut Authority Logo" class="h-12 sm:h-14 w-auto object-contain shrink-0" />
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight text-[#14532d]">
-                PCA Region X — Digital Routing Slip &amp; Document Monitoring System
-              </h1>
-              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
-                Bagong Pilipinas
-              </span>
+        <div class="flex items-center justify-between gap-2.5 w-full lg:w-auto">
+          <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            <img src="./da-pca-logo.png" alt="DA - Philippine Coconut Authority Logo" class="h-9 sm:h-12 md:h-14 w-auto object-contain shrink-0" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-sm sm:text-base md:text-lg font-extrabold tracking-tight leading-tight text-[#14532d]">
+                  PCA Region X — Digital Routing Slip &amp; Document Monitoring System
+                </h1>
+                <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+                  Bagong Pilipinas
+                </span>
+              </div>
+              <p class="hidden sm:flex text-xs text-slate-600 font-medium mt-0.5 items-center gap-1.5">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#14532d] shrink-0"></i>
+                <span>Zone 3, Poblacion, El Salvador City, Misamis Oriental, 9017</span>
+              </p>
             </div>
-            <p class="text-xs text-slate-600 font-medium mt-0.5 flex items-center gap-1.5">
-              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#14532d] shrink-0"></i>
-              <span>Zone 3, Poblacion, El Salvador City, Misamis Oriental, 9017</span>
-            </p>
           </div>
+
+          <span
+            id="mobile-header-sync-badge"
+            class="inline-flex md:hidden items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/95 text-[#14532d] border border-emerald-200/90 shadow-2xs shrink-0 select-none"
+            title="Supabase connection status"
+          >
+            <span id="mobile-header-sync-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span id="mobile-header-sync-text">Sync</span>
+          </span>
         </div>
 
-        <!-- Header Actions -->
-        <div class="flex items-center gap-2 self-start lg:self-auto flex-wrap">
+        <!-- Header Actions (Desktop / Tablet; replaced by floating bottom pill dock on mobile) -->
+        <div class="hidden md:flex items-center gap-2 self-start lg:self-auto flex-wrap">
           <!-- My Unit Station Selector (For Incoming Document Sound & Popup Alerts) -->
           <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs bg-white/95 border border-emerald-200/90 text-slate-700 shadow-2xs">
             <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
@@ -540,16 +551,6 @@
             <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
             <span id="cloud-status-label">Connecting...</span>
           </span>
-
-          <button
-            id="btn-install-pwa"
-            type="button"
-            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-100 hover:bg-amber-200/90 text-amber-950 border border-amber-300 transition cursor-pointer"
-            title="Install PCA Region X Routing System as a Mobile / Desktop App"
-          >
-            <i data-lucide="smartphone" class="w-4 h-4"></i>
-            <span>Install App</span>
-          </button>
 
           <button
             id="btn-manage-staff"
@@ -620,7 +621,7 @@
   </header>
 
   <!-- ==================== MAIN CONTENT ==================== -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 md:py-6 space-y-6">
 
     <!-- CRASH RECOVERY SELF-HEAL BANNER -->
     <section id="crash-recovery-banner" class="hidden rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 shadow-sm">
@@ -709,8 +710,8 @@
       </div>
     </section>
 
-    <!-- 1. KPI SUMMARY CARDS -->
-    <section aria-label="Document Summary Statistics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+    <!-- 1. KPI SUMMARY CARDS (Desktop/Tablet Grid; hidden on phone via #btn-mobile-kpi-summary) -->
+    <section aria-label="Document Summary Statistics" class="hidden md:grid md:grid-cols-2 lg:grid-cols-5 gap-4">
       <div id="kpi-card-total" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between cursor-pointer hover:border-emerald-400 transition" title="Click to show all documents">
         <div>
           <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Documents</p>
@@ -1900,8 +1901,198 @@
     </div>
   </div>
 
+  <!-- ==================== MOBILE DOCUMENT SUMMARY MODAL ==================== -->
+  <div id="mobile-kpi-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
+    <div id="mobile-kpi-backdrop" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="bg-[#14532d] text-white px-4 py-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 text-amber-300"></i>
+          <h3 class="text-sm font-bold">Document Summary</h3>
+        </div>
+        <button id="btn-close-mobile-kpi" type="button" class="p-1 rounded-lg hover:bg-white/15 text-white transition cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-2.5">
+        <button id="m-kpi-card-total" type="button" class="w-full text-left bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 px-3.5 py-2.5 flex items-center justify-between transition cursor-pointer">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Documents</p>
+            <p class="text-[11px] text-slate-500">All logged slips</p>
+          </div>
+          <span id="m-kpi-total" class="text-xl font-extrabold text-slate-900">0</span>
+        </button>
+
+        <button id="m-kpi-card-active" type="button" class="w-full text-left bg-emerald-50/70 hover:bg-emerald-100/70 rounded-xl border border-emerald-200 px-3.5 py-2.5 flex items-center justify-between transition cursor-pointer">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Active / In-Transit</p>
+            <p class="text-[11px] text-slate-500">Circulating in units</p>
+          </div>
+          <span id="m-kpi-active" class="text-xl font-extrabold text-emerald-700">0</span>
+        </button>
+
+        <button id="m-kpi-card-overdue" type="button" class="w-full text-left bg-amber-50/80 hover:bg-amber-100/80 rounded-xl border border-amber-200 px-3.5 py-2.5 flex items-center justify-between transition cursor-pointer">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-amber-700">ARTA Overdue</p>
+            <p class="text-[11px] text-amber-700/80">Lagpas deadline</p>
+          </div>
+          <span id="m-kpi-overdue" class="text-xl font-extrabold text-amber-600">0</span>
+        </button>
+
+        <button id="m-kpi-card-returned" type="button" class="w-full text-left bg-rose-50/80 hover:bg-rose-100/80 rounded-xl border border-rose-200 px-3.5 py-2.5 flex items-center justify-between transition cursor-pointer">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Returned (May Mali)</p>
+            <p class="text-[11px] text-rose-600/80">For correction</p>
+          </div>
+          <span id="m-kpi-returned" class="text-xl font-extrabold text-rose-600">0</span>
+        </button>
+
+        <button id="m-kpi-card-completed" type="button" class="w-full text-left bg-green-50/80 hover:bg-green-100/80 rounded-xl border border-emerald-200 px-3.5 py-2.5 flex items-center justify-between transition cursor-pointer">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#14532d]">Completed / Filed</p>
+            <p class="text-[11px] text-slate-500">Finalized &amp; archived</p>
+          </div>
+          <span id="m-kpi-completed" class="text-xl font-extrabold text-[#14532d]">0</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MOBILE FACEBOOK-STYLE FLOATING BOTTOM DOCK ==================== -->
+  <div id="mobile-bottom-dock-wrap" class="hidden md:hidden fixed bottom-3 inset-x-0 z-40 px-3 pointer-events-none no-print">
+    <nav
+      id="mobile-bottom-dock"
+      aria-label="Mobile Quick Navigation"
+      class="pointer-events-auto mx-auto w-fit max-w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#242526]/95 backdrop-blur-md text-white shadow-[0_10px_28px_rgba(0,0,0,0.38)] border border-white/15"
+    >
+      <button
+        id="dock-btn-summary"
+        type="button"
+        class="relative w-11 h-11 rounded-full flex items-center justify-center text-slate-200 hover:bg-white/12 active:scale-95 transition cursor-pointer"
+        title="Document Summary"
+        aria-label="Document Summary"
+      >
+        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        <span id="dock-summary-badge" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white flex items-center justify-center shadow">0</span>
+      </button>
+
+      <button
+        id="dock-btn-new"
+        type="button"
+        class="w-11 h-11 rounded-full flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm active:scale-95 transition cursor-pointer"
+        title="New Routing Slip"
+        aria-label="New Routing Slip"
+      >
+        <i data-lucide="plus" class="w-5 h-5 stroke-[2.5]"></i>
+      </button>
+
+      <button
+        id="dock-btn-completed"
+        type="button"
+        class="hidden w-11 h-11 rounded-full items-center justify-center text-emerald-300 hover:bg-white/12 active:scale-95 transition cursor-pointer"
+        title="Completed Reports"
+        aria-label="Completed Reports"
+      >
+        <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+      </button>
+
+      <button
+        id="dock-btn-yearly"
+        type="button"
+        class="hidden w-11 h-11 rounded-full items-center justify-center text-sky-300 hover:bg-white/12 active:scale-95 transition cursor-pointer"
+        title="Yearly Analytics"
+        aria-label="Yearly Analytics"
+      >
+        <i data-lucide="pie-chart" class="w-5 h-5"></i>
+      </button>
+
+      <button
+        id="dock-btn-staff"
+        type="button"
+        class="hidden w-11 h-11 rounded-full items-center justify-center text-amber-300 hover:bg-white/12 active:scale-95 transition cursor-pointer"
+        title="Manage Staff"
+        aria-label="Manage Staff"
+      >
+        <i data-lucide="users-round" class="w-5 h-5"></i>
+      </button>
+
+      <button
+        id="dock-btn-account"
+        type="button"
+        class="w-11 h-11 rounded-full flex items-center justify-center hover:bg-white/12 active:scale-95 transition cursor-pointer"
+        title="Account, Alert Unit &amp; Log Out"
+        aria-label="Account, Alert Unit and Log Out"
+      >
+        <span id="dock-user-initials" class="w-8 h-8 rounded-full bg-emerald-800 border-2 border-white/85 text-[11px] font-extrabold text-white flex items-center justify-center tracking-tight">US</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MOBILE ACCOUNT & ALERTS MODAL ==================== -->
+  <div id="mobile-account-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
+    <div id="mobile-account-backdrop" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="bg-[#14532d] text-white px-4 py-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <i data-lucide="user-round" class="w-4 h-4 text-amber-300"></i>
+          <h3 class="text-sm font-bold">Account &amp; Unit Alerts</h3>
+        </div>
+        <button id="btn-close-mobile-account" type="button" class="p-1 rounded-lg hover:bg-white/15 text-white transition cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-4 space-y-3.5">
+        <div class="flex items-center justify-between gap-2 bg-emerald-50/70 border border-emerald-200 rounded-xl px-3.5 py-2.5">
+          <div class="min-w-0">
+            <p id="m-acc-name" class="text-sm font-extrabold text-slate-900 truncate">Staff</p>
+            <p id="m-acc-unit" class="text-xs font-bold text-[#14532d] truncate">Unit</p>
+          </div>
+          <span id="m-acc-sync-label" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-[#14532d] border border-emerald-200 shrink-0">Live Sync</span>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+          <label for="mobile-unit-station" class="flex items-center gap-1.5 text-xs font-bold text-slate-700 mb-1.5">
+            <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+            <span>Incoming Alert Unit</span>
+          </label>
+          <select
+            id="mobile-unit-station"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-[#14532d] font-bold text-xs focus:outline-none focus:ring-2 focus:ring-[#14532d]"
+          >
+            <option value="ALL">All Units</option>
+            <option value="ORM">ORM</option>
+            <option value="TU">TU (Technical Unit)</option>
+            <option value="AU">AU</option>
+            <option value="FU">FU</option>
+            <option value="Disbursing">Disbursing</option>
+            <option value="CPRO">Regulatory (CPRO)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button
+            id="m-acc-edit-profile"
+            type="button"
+            class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-amber-100 text-slate-800 hover:text-amber-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <i data-lucide="user-pen" class="w-4 h-4"></i>
+            <span>Edit Profile</span>
+          </button>
+          <button
+            id="m-acc-logout"
+            type="button"
+            class="px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span>Log Out</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== TOAST NOTIFICATION ==================== -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-20 md:bottom-5 right-4 md:right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- ==================== APPLICATION SCRIPT ==================== -->
   <script>
@@ -1997,7 +2188,6 @@
     let pendingQueueIds = new Set();
     let isFlushingPendingQueue = false;
     let lastCloudSearchTerm = '';
-    let deferredPwaInstallPrompt = null;
     let activeTrackerDocId = null;
     let activePrintDocId = null;
     let printMode = 'single'; // 'single' | 'batch'
@@ -2392,6 +2582,15 @@
       documents = [];
 
       document.getElementById('admin-yearly-modal')?.classList.add('hidden');
+      document.getElementById('mobile-kpi-modal')?.classList.add('hidden');
+      document.getElementById('mobile-account-modal')?.classList.add('hidden');
+      document.getElementById('mobile-bottom-dock-wrap')?.classList.add('hidden');
+      ['dock-btn-completed', 'dock-btn-yearly', 'dock-btn-staff'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.classList.add('hidden');
+        btn.classList.remove('flex');
+      });
       document.getElementById('pending-sync-banner')?.classList.add('hidden');
       document.getElementById('crash-recovery-banner')?.classList.add('hidden');
 
@@ -2793,6 +2992,9 @@
       const dot = document.getElementById('db-status-dot');
       const label = document.getElementById('cloud-status-label');
       const badge = document.getElementById('db-status-badge');
+      const mDot = document.getElementById('mobile-header-sync-dot');
+      const mText = document.getElementById('mobile-header-sync-text');
+      const mAccSync = document.getElementById('m-acc-sync-label');
       if (!dot || !label) return;
       if (connected) {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
@@ -2801,6 +3003,8 @@
           ? 'Real-time sync active with Supabase.'
           : 'Connected to Supabase with periodic fallback sync.';
         if (badge) badge.title = label.title;
+        if (mDot) mDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        if (mText) mText.textContent = isRealtimeSubscribed ? 'Live' : 'Cloud';
       } else {
         const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
         dot.className = isOffline
@@ -2813,7 +3017,14 @@
             ? 'Offline — waiting for internet connection...'
             : 'Supabase is unavailable. Unsaved changes remain on this screen and are not shared.');
         if (badge) badge.title = label.title;
+        if (mDot) {
+          mDot.className = isOffline
+            ? 'w-2 h-2 rounded-full bg-rose-500'
+            : 'w-2 h-2 rounded-full bg-amber-500';
+        }
+        if (mText) mText.textContent = isOffline ? 'Offline' : 'Local';
       }
+      if (mAccSync) mAccSync.textContent = label.textContent;
     }
 
     function mapRowToDoc(row) {
@@ -3755,6 +3966,19 @@
       document.getElementById('kpi-overdue').textContent = overdueDocs.length;
       document.getElementById('kpi-returned').textContent = returned;
       document.getElementById('kpi-completed').textContent = completed;
+
+      const mTotal = document.getElementById('m-kpi-total');
+      const mActive = document.getElementById('m-kpi-active');
+      const mOverdue = document.getElementById('m-kpi-overdue');
+      const mReturned = document.getElementById('m-kpi-returned');
+      const mCompleted = document.getElementById('m-kpi-completed');
+      const dockBadge = document.getElementById('dock-summary-badge');
+      if (mTotal) mTotal.textContent = total;
+      if (mActive) mActive.textContent = active;
+      if (mOverdue) mOverdue.textContent = overdueDocs.length;
+      if (mReturned) mReturned.textContent = returned;
+      if (mCompleted) mCompleted.textContent = completed;
+      if (dockBadge) dockBadge.textContent = total;
 
       const banner = document.getElementById('arta-overdue-banner');
       if (overdueDocs.length > 0) {
@@ -5705,20 +5929,6 @@
       document.getElementById('btn-flush-pending-queue')?.addEventListener('click', () => {
         void flushPendingQueue(true);
       });
-      document.getElementById('btn-install-pwa')?.addEventListener('click', async () => {
-        if (!deferredPwaInstallPrompt) return;
-        const promptEvent = deferredPwaInstallPrompt;
-        deferredPwaInstallPrompt = null;
-        try {
-          await promptEvent.prompt();
-          const choice = await promptEvent.userChoice;
-          if (choice?.outcome === 'accepted') {
-            document.getElementById('btn-install-pwa')?.classList.add('hidden');
-          }
-        } catch (err) {
-          // Ignore dismissed or unsupported prompt errors
-        }
-      });
 
       // Search & Status Filter (debounced search + automatic cloud search fallback)
       document.getElementById('search-input')?.addEventListener('input', (e) => {
@@ -5782,11 +5992,21 @@
       document.getElementById('btn-filter-overdue')?.addEventListener('click', filterOverdueHandler);
       document.getElementById('kpi-card-overdue')?.addEventListener('click', filterOverdueHandler);
 
-      // Alert Unit Selector
-      document.getElementById('my-unit-station')?.addEventListener('change', (e) => {
-        myUnitStation = e.target.value;
+      // Alert Unit Selector (Desktop + Mobile Account Modal synced)
+      const handleAlertUnitChange = (newVal) => {
+        myUnitStation = newVal;
         safeStorageSet(MY_UNIT_KEY, myUnitStation);
+        const desktopSel = document.getElementById('my-unit-station');
+        const mobileSel = document.getElementById('mobile-unit-station');
+        if (desktopSel && desktopSel.value !== myUnitStation) desktopSel.value = myUnitStation;
+        if (mobileSel && mobileSel.value !== myUnitStation) mobileSel.value = myUnitStation;
         showToast(`Incoming alerts set to: ${myUnitStation === 'ALL' ? 'All Units' : getUnitInfo(myUnitStation).name}`);
+      };
+      document.getElementById('my-unit-station')?.addEventListener('change', (e) => {
+        handleAlertUnitChange(e.target.value);
+      });
+      document.getElementById('mobile-unit-station')?.addEventListener('change', (e) => {
+        handleAlertUnitChange(e.target.value);
       });
 
       // Incoming Alert Popup Actions
@@ -5833,6 +6053,60 @@
       document.getElementById('btn-admin-yearly-analytics')?.addEventListener('click', openAdminYearlyModal);
       document.getElementById('btn-close-admin-yearly')?.addEventListener('click', closeAdminYearlyModal);
       document.getElementById('admin-yearly-backdrop')?.addEventListener('click', closeAdminYearlyModal);
+
+      const mobileKpiModal = document.getElementById('mobile-kpi-modal');
+      const closeMobileKpiModal = () => mobileKpiModal?.classList.add('hidden');
+      document.getElementById('dock-btn-summary')?.addEventListener('click', () => {
+        mobileKpiModal?.classList.remove('hidden');
+        safeRenderIcons();
+      });
+      document.getElementById('btn-close-mobile-kpi')?.addEventListener('click', closeMobileKpiModal);
+      document.getElementById('mobile-kpi-backdrop')?.addEventListener('click', closeMobileKpiModal);
+
+      // Mobile Floating Bottom Dock actions & Account Modal
+      document.getElementById('dock-btn-completed')?.addEventListener('click', openAdminCompletedModal);
+      document.getElementById('dock-btn-yearly')?.addEventListener('click', openAdminYearlyModal);
+      document.getElementById('dock-btn-staff')?.addEventListener('click', () => {
+        document.getElementById('btn-manage-staff')?.click();
+      });
+
+      const mobileAccountModal = document.getElementById('mobile-account-modal');
+      const closeMobileAccountModal = () => mobileAccountModal?.classList.add('hidden');
+      document.getElementById('dock-btn-account')?.addEventListener('click', () => {
+        mobileAccountModal?.classList.remove('hidden');
+        safeRenderIcons();
+      });
+      document.getElementById('btn-close-mobile-account')?.addEventListener('click', closeMobileAccountModal);
+      document.getElementById('mobile-account-backdrop')?.addEventListener('click', closeMobileAccountModal);
+      document.getElementById('m-acc-edit-profile')?.addEventListener('click', () => {
+        closeMobileAccountModal();
+        document.getElementById('btn-edit-profile')?.click();
+      });
+      document.getElementById('m-acc-logout')?.addEventListener('click', () => {
+        closeMobileAccountModal();
+        document.getElementById('btn-logout')?.click();
+      });
+
+      const applyMobileStatusFilter = (statusVal) => {
+        closeMobileKpiModal();
+        selectedStatusFilter = statusVal;
+        const statusEl = document.getElementById('status-filter');
+        if (statusEl) statusEl.value = statusVal;
+        dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
+        renderDocumentList();
+      };
+      document.getElementById('m-kpi-card-total')?.addEventListener('click', () => applyMobileStatusFilter('ALL'));
+      document.getElementById('m-kpi-card-active')?.addEventListener('click', () => applyMobileStatusFilter('IN_PROGRESS'));
+      document.getElementById('m-kpi-card-overdue')?.addEventListener('click', () => applyMobileStatusFilter('OVERDUE'));
+      document.getElementById('m-kpi-card-returned')?.addEventListener('click', () => applyMobileStatusFilter('RETURNED'));
+      document.getElementById('m-kpi-card-completed')?.addEventListener('click', () => {
+        closeMobileKpiModal();
+        if (isCurrentUserAdmin()) {
+          openAdminCompletedModal();
+        } else {
+          applyMobileStatusFilter('COMPLETED');
+        }
+      });
       document.getElementById('admin-chart-year')?.addEventListener('change', (e) => {
         adminChartYear = Number(e.target.value) || new Date().getFullYear();
         renderAdminYearlyChart();
@@ -5926,6 +6200,7 @@
       const closeNewModal = () => newModal?.classList.add('hidden');
 
       document.getElementById('btn-open-new-modal')?.addEventListener('click', openNewModal);
+      document.getElementById('dock-btn-new')?.addEventListener('click', openNewModal);
       document.getElementById('btn-close-new-modal')?.addEventListener('click', closeNewModal);
       document.getElementById('btn-cancel-new-modal')?.addEventListener('click', closeNewModal);
       document.getElementById('new-doc-backdrop')?.addEventListener('click', closeNewModal);
@@ -6411,6 +6686,36 @@
         stationSelect.value = myUnitStation;
         stationSelect.disabled = !isCurrentUserAdmin();
       }
+      const mobileStationSelect = document.getElementById('mobile-unit-station');
+      if (mobileStationSelect) {
+        mobileStationSelect.value = myUnitStation;
+        mobileStationSelect.disabled = !isCurrentUserAdmin();
+      }
+
+      document.getElementById('mobile-bottom-dock-wrap')?.classList.remove('hidden');
+      ['dock-btn-completed', 'dock-btn-yearly', 'dock-btn-staff'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.classList.toggle('hidden', !isAdmin);
+        btn.classList.toggle('flex', isAdmin);
+      });
+      const mAccName = document.getElementById('m-acc-name');
+      const mAccUnit = document.getElementById('m-acc-unit');
+      const dockInitials = document.getElementById('dock-user-initials');
+      if (mAccName) mAccName.textContent = session.fullName;
+      if (mAccUnit) mAccUnit.textContent = session.label;
+      if (dockInitials) {
+        const parts = String(session.fullName || '')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean);
+        const initials =
+          parts.length >= 2
+            ? `${parts[0][0]}${parts[parts.length - 1][0]}`
+            : (parts[0] || 'US').slice(0, 2);
+        dockInitials.textContent = initials.toUpperCase();
+      }
+      safeRenderIcons();
     }
 
     async function completeUserSignIn(authUser, profile) {
@@ -6816,6 +7121,9 @@
         document.getElementById('btn-admin-yearly-analytics')?.classList.add('hidden');
         document.getElementById('admin-completed-modal')?.classList.add('hidden');
         document.getElementById('admin-yearly-modal')?.classList.add('hidden');
+        document.getElementById('mobile-kpi-modal')?.classList.add('hidden');
+        document.getElementById('mobile-account-modal')?.classList.add('hidden');
+        document.getElementById('mobile-bottom-dock-wrap')?.classList.add('hidden');
         closeTrackerModal();
         document.getElementById('login-staff-name').value = '';
         document.getElementById('login-unit-pin').value = '';
@@ -6915,20 +7223,9 @@
       console.error('Runtime error:', e.error || e.message);
       showCrashRecoveryBanner('A display glitch was caught safely. Click Reload to recover.');
     });
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPwaInstallPrompt = e;
-      document.getElementById('btn-install-pwa')?.classList.remove('hidden');
-      safeRenderIcons();
-    });
-    window.addEventListener('appinstalled', () => {
-      deferredPwaInstallPrompt = null;
-      document.getElementById('btn-install-pwa')?.classList.add('hidden');
-      showToast('PCA Region X Routing App installed!');
-    });
-    if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+    if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+        navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => undefined);
       });
     }
 
