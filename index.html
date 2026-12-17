@@ -164,14 +164,28 @@
     /* Ensure crisp QR Code rendering for phone camera scanning */
     .slip-qr-box img,
     .slip-qr-box canvas {
-      width: 72px !important;
-      height: 72px !important;
+      width: 64px !important;
+      height: 64px !important;
       image-rendering: pixelated;
+    }
+
+    /* Subtle slim scrollbar for frosted PC sidebar */
+    #desktop-sidebar::-webkit-scrollbar {
+      width: 5px;
+    }
+    #desktop-sidebar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    #desktop-sidebar::-webkit-scrollbar-thumb {
+      background: rgba(20, 83, 45, 0.22);
+      border-radius: 9999px;
     }
 
     /* Strict Read-Only Lock when opened via QR Code scan by non-logged-in user */
     body.qr-readonly-mode #login-screen,
     body.qr-readonly-mode header,
+    body.qr-readonly-mode #app-shell,
+    body.qr-readonly-mode #desktop-sidebar-wrap,
     body.qr-readonly-mode main,
     body.qr-readonly-mode footer,
     body.qr-readonly-mode #route-form-container,
@@ -199,6 +213,8 @@
     body.qr-scan-mode #login-screen,
     body.qr-scan-mode #qr-login-screen,
     body.qr-scan-mode header,
+    body.qr-scan-mode #app-shell,
+    body.qr-scan-mode #desktop-sidebar-wrap,
     body.qr-scan-mode main,
     body.qr-scan-mode footer,
     body.qr-scan-mode #btn-close-tracker,
@@ -489,12 +505,12 @@
 
   <!-- ==================== TOP NAVIGATION HEADER ==================== -->
   <header class="bg-gradient-to-r from-white/90 via-emerald-50/80 to-amber-50/75 text-slate-900 border-b-[3px] border-[#14532d] shadow-sm sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 md:py-3.5">
-      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-6 py-2.5 md:py-3">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <!-- Brand / Agency Title -->
-        <div class="flex items-center justify-between gap-2.5 w-full lg:w-auto">
+        <div class="flex items-center justify-between gap-2.5 w-full md:w-auto">
           <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
-            <img src="./da-pca-logo.png" alt="DA - Philippine Coconut Authority Logo" class="h-9 sm:h-12 md:h-14 w-auto object-contain shrink-0" />
+            <img src="./da-pca-logo.png" alt="DA - Philippine Coconut Authority Logo" class="h-9 sm:h-12 md:h-13 w-auto object-contain shrink-0" />
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <h1 class="text-sm sm:text-base md:text-lg font-extrabold tracking-tight leading-tight text-[#14532d]">
@@ -521,16 +537,249 @@
           </span>
         </div>
 
-        <!-- Header Actions (Desktop / Tablet; replaced by floating bottom pill dock on mobile) -->
-        <div class="hidden md:flex items-center gap-2 self-start lg:self-auto flex-wrap">
-          <!-- My Unit Station Selector (For Incoming Document Sound & Popup Alerts) -->
-          <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs bg-white/95 border border-emerald-200/90 text-slate-700 shadow-2xs">
-            <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
-            <label for="my-unit-station" class="text-slate-600 font-medium hidden sm:inline">Alert Unit:</label>
+        <!-- Desktop Top Bar Actions (kept minimal; navigation lives in PC Left Sidebar) -->
+        <div class="hidden md:flex items-center gap-2.5 shrink-0">
+          <!-- Automatic Live DB Status Badge -->
+          <span
+            id="db-status-badge"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/95 text-[#14532d] border border-emerald-200/90 shadow-2xs select-none"
+            title="Supabase connection status"
+          >
+            <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span id="cloud-status-label">Connecting...</span>
+          </span>
+
+          <!-- New Routing Slip Button -->
+          <button
+            id="btn-open-new-modal"
+            type="button"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-sm transition cursor-pointer"
+          >
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>New Routing Slip</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== APP SHELL (PC SIDEBAR + MAIN) ==================== -->
+  <div id="app-shell" class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-6 pt-5 pb-24 md:py-6 flex items-start gap-6">
+    <!-- ==================== PC FACEBOOK-STYLE LEFT SIDEBAR ==================== -->
+    <div id="desktop-sidebar-wrap" class="hidden shrink-0 no-print">
+      <aside
+        id="desktop-sidebar"
+        aria-label="Desktop Navigation Sidebar"
+        class="hidden md:flex w-64 shrink-0 sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl bg-white/70 backdrop-blur-xl text-slate-800 border border-white/85 ring-1 ring-emerald-950/10 shadow-[0_12px_36px_rgba(20,83,45,0.16)] p-3 flex-col gap-1.5"
+      >
+        <!-- Profile Header Card -->
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-gradient-to-br from-emerald-50/90 via-white/85 to-amber-50/80 border border-emerald-200/70 shadow-2xs">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span id="sidebar-user-initials" class="w-9 h-9 rounded-full bg-gradient-to-br from-[#14532d] to-emerald-600 text-xs font-extrabold text-white flex items-center justify-center shrink-0 shadow-sm ring-2 ring-white tracking-tight">US</span>
+            <div class="min-w-0 leading-tight">
+              <p id="header-user-name" class="font-extrabold text-slate-900 text-sm truncate">Staff</p>
+              <p id="header-user-unit" class="text-[11px] text-[#14532d] font-bold truncate">Unit</p>
+            </div>
+          </div>
+          <button
+            id="btn-edit-profile"
+            type="button"
+            class="p-1.5 rounded-lg bg-white/90 hover:bg-amber-100 text-slate-600 hover:text-amber-900 border border-slate-200/80 transition cursor-pointer shrink-0"
+            title="Edit Name &amp; Sender Info"
+          >
+            <i data-lucide="user-pen" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Primary Action -->
+        <button
+          id="sidebar-btn-new"
+          type="button"
+          class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-[#14532d] to-emerald-700 hover:from-[#166534] hover:to-emerald-600 text-white shadow-md shadow-emerald-900/20 active:scale-[0.99] transition cursor-pointer"
+        >
+          <i data-lucide="plus-circle" class="w-4 h-4 stroke-[2.25]"></i>
+          <span>New Routing Slip</span>
+        </button>
+
+        <!-- Staff Scope Filters (Staff only on PC) -->
+        <button
+          id="sidebar-btn-scope-all"
+          data-sidebar-scope="ALL"
+          type="button"
+          class="hidden w-full items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-800 hover:bg-white/85 hover:shadow-2xs transition cursor-pointer text-left"
+        >
+          <span class="flex items-center gap-2.5 min-w-0">
+            <span data-sidebar-icon-chip data-chip-idle="bg-emerald-100/90 text-[#14532d]" class="w-8 h-8 rounded-xl bg-emerald-100/90 text-[#14532d] flex items-center justify-center shrink-0 transition">
+              <i data-lucide="home" class="w-4 h-4"></i>
+            </span>
+            <span id="sidebar-scope-all-label" class="truncate">All Documents</span>
+          </span>
+          <span id="sidebar-scope-all-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-[#14532d] shrink-0">0</span>
+        </button>
+
+        <button
+          id="sidebar-btn-scope-inbox"
+          data-sidebar-scope="INBOX"
+          type="button"
+          class="hidden w-full items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-800 hover:bg-white/85 hover:shadow-2xs transition cursor-pointer text-left"
+        >
+          <span class="flex items-center gap-2.5 min-w-0">
+            <span data-sidebar-icon-chip data-chip-idle="bg-amber-100/90 text-amber-700" class="w-8 h-8 rounded-xl bg-amber-100/90 text-amber-700 flex items-center justify-center shrink-0 transition">
+              <i data-lucide="inbox" class="w-4 h-4"></i>
+            </span>
+            <span class="truncate">Inbox / Incoming</span>
+          </span>
+          <span id="sidebar-scope-inbox-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 text-slate-600 shrink-0">0</span>
+        </button>
+
+        <button
+          id="sidebar-btn-scope-sent"
+          data-sidebar-scope="SENT"
+          type="button"
+          class="hidden w-full items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-800 hover:bg-white/85 hover:shadow-2xs transition cursor-pointer text-left"
+        >
+          <span class="flex items-center gap-2.5 min-w-0">
+            <span data-sidebar-icon-chip data-chip-idle="bg-sky-100/90 text-sky-700" class="w-8 h-8 rounded-xl bg-sky-100/90 text-sky-700 flex items-center justify-center shrink-0 transition">
+              <i data-lucide="send" class="w-4 h-4"></i>
+            </span>
+            <span class="truncate">Sent / Outgoing</span>
+          </span>
+          <span id="sidebar-scope-sent-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-[#14532d] shrink-0">0</span>
+        </button>
+
+        <!-- Admin Tools (Admin only) -->
+        <button
+          id="btn-admin-completed-reports"
+          type="button"
+          class="hidden w-full items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-800 hover:bg-white/85 hover:shadow-2xs transition cursor-pointer text-left"
+          title="View Completed Documents &amp; Export to Excel (.xlsx)"
+        >
+          <span class="w-8 h-8 rounded-xl bg-emerald-100/90 text-[#14532d] flex items-center justify-center shrink-0">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          </span>
+          <span class="truncate">Completed Reports</span>
+        </button>
+
+        <button
+          id="btn-admin-yearly-analytics"
+          type="button"
+          class="hidden w-full items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-800 hover:bg-white/85 hover:shadow-2xs transition cursor-pointer text-left"
+          title="View Whole-Year Routing Analytics Pie Chart"
+        >
+          <span class="w-8 h-8 rounded-xl bg-sky-100/90 text-sky-700 flex items-center justify-center shrink-0">
+            <i data-lucide="pie-chart" class="w-4 h-4"></i>
+          </span>
+          <span class="truncate">Yearly Analytics</span>
+        </button>
+
+        <button
+          id="btn-manage-staff"
+          type="button"
+          class="hidden w-full items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-800 hover:bg-white/85 hover:shadow-2xs transition cursor-pointer text-left"
+        >
+          <span class="w-8 h-8 rounded-xl bg-amber-100/90 text-amber-700 flex items-center justify-center shrink-0">
+            <i data-lucide="users-round" class="w-4 h-4"></i>
+          </span>
+          <span class="truncate">Manage Staff</span>
+        </button>
+
+        <!-- Staff Document Summary (Staff only on PC) -->
+        <div id="sidebar-staff-summary-wrap" class="hidden pt-2 mt-1 border-t border-emerald-900/10 space-y-1">
+          <p class="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-500">Document Summary</p>
+
+          <button
+            id="sb-kpi-card-total"
+            data-sb-kpi-filter="ALL"
+            type="button"
+            class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-white/85 hover:shadow-2xs transition cursor-pointer text-left"
+          >
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                <i data-lucide="files" class="w-3.5 h-3.5"></i>
+              </span>
+              <span class="truncate">Total Documents</span>
+            </span>
+            <span id="sb-kpi-total" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-200/80 text-slate-900 shrink-0">0</span>
+          </button>
+
+          <button
+            id="sb-kpi-card-active"
+            data-sb-kpi-filter="IN_PROGRESS"
+            type="button"
+            class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-white/85 hover:shadow-2xs transition cursor-pointer text-left"
+          >
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="w-7 h-7 rounded-lg bg-emerald-100/90 text-emerald-700 flex items-center justify-center shrink-0">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              </span>
+              <span class="truncate">Active / In-Transit</span>
+            </span>
+            <span id="sb-kpi-active" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 shrink-0">0</span>
+          </button>
+
+          <button
+            id="sb-kpi-card-overdue"
+            data-sb-kpi-filter="OVERDUE"
+            type="button"
+            class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-white/85 hover:shadow-2xs transition cursor-pointer text-left"
+          >
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="w-7 h-7 rounded-lg bg-amber-100/90 text-amber-700 flex items-center justify-center shrink-0">
+                <i data-lucide="alarm-clock" class="w-3.5 h-3.5"></i>
+              </span>
+              <span class="truncate">ARTA Overdue</span>
+            </span>
+            <span id="sb-kpi-overdue" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 shrink-0">0</span>
+          </button>
+
+          <button
+            id="sb-kpi-card-returned"
+            data-sb-kpi-filter="RETURNED"
+            type="button"
+            class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-white/85 hover:shadow-2xs transition cursor-pointer text-left"
+          >
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="w-7 h-7 rounded-lg bg-rose-100/90 text-rose-700 flex items-center justify-center shrink-0">
+                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+              </span>
+              <span class="truncate">Returned (May Mali)</span>
+            </span>
+            <span id="sb-kpi-returned" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700 shrink-0">0</span>
+          </button>
+
+          <button
+            id="sb-kpi-card-completed"
+            data-sb-kpi-filter="COMPLETED"
+            type="button"
+            class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-white/85 hover:shadow-2xs transition cursor-pointer text-left"
+          >
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="w-7 h-7 rounded-lg bg-green-100/90 text-[#14532d] flex items-center justify-center shrink-0">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+              </span>
+              <span class="truncate">Completed / Filed</span>
+            </span>
+            <span id="sb-kpi-completed" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-green-100 text-[#14532d] shrink-0">0</span>
+          </button>
+        </div>
+
+        <!-- Admin Unit Shortcuts -->
+        <div id="sidebar-unit-shortcuts-wrap" class="hidden pt-2 mt-1 border-t border-emerald-900/10 space-y-1">
+          <p class="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-500">Unit Shortcuts</p>
+          <div id="sidebar-unit-shortcuts" class="space-y-0.5"></div>
+        </div>
+
+        <!-- Alert Unit & Log Out -->
+        <div class="pt-2 mt-1 border-t border-emerald-900/10 space-y-2">
+          <div class="px-2.5 py-2 rounded-xl bg-white/75 border border-emerald-200/80 shadow-2xs">
+            <label for="my-unit-station" class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 mb-1">
+              <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
+              <span>Alert Unit</span>
+            </label>
             <select
               id="my-unit-station"
-              class="bg-transparent text-[#14532d] font-bold text-xs focus:outline-none cursor-pointer"
-              title="Select your unit to receive sound & popup alerts when a document is routed to you"
+              class="w-full bg-white text-[#14532d] font-bold text-xs rounded-lg px-2.5 py-1.5 border border-emerald-200 focus:outline-none focus:ring-2 focus:ring-[#14532d] cursor-pointer"
+              title="Select your unit to receive sound &amp; popup alerts when a document is routed to you"
             >
               <option value="ALL" class="text-slate-900">All Units</option>
               <option value="ORM" class="text-slate-900">ORM</option>
@@ -542,86 +791,23 @@
             </select>
           </div>
 
-          <!-- Automatic Live DB Status Badge -->
-          <span
-            id="db-status-badge"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/95 text-[#14532d] border border-emerald-200/90 shadow-2xs select-none"
-            title="Supabase connection status"
-          >
-            <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-            <span id="cloud-status-label">Connecting...</span>
-          </span>
-
           <button
-            id="btn-manage-staff"
+            id="btn-logout"
             type="button"
-            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 shadow-2xs transition cursor-pointer"
+            class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm font-semibold text-rose-700 hover:bg-rose-50/95 hover:text-rose-800 transition cursor-pointer text-left"
+            title="Sign Out / Switch Staff"
           >
-            <i data-lucide="users-round" class="w-4 h-4"></i>
-            <span>Manage Staff</span>
+            <span class="w-8 h-8 rounded-xl bg-rose-100/90 text-rose-700 flex items-center justify-center shrink-0">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+            </span>
+            <span>Log Out</span>
           </button>
-
-          <button
-            id="btn-admin-completed-reports"
-            type="button"
-            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-100 hover:bg-emerald-200/80 text-[#14532d] border border-emerald-300 transition cursor-pointer"
-            title="View Completed Documents &amp; Export to Excel (.xlsx)"
-          >
-            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-            <span>Completed Reports</span>
-          </button>
-
-          <button
-            id="btn-admin-yearly-analytics"
-            type="button"
-            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-sky-100 hover:bg-sky-200/80 text-sky-900 border border-sky-300 transition cursor-pointer"
-            title="View Whole-Year Routing Analytics Pie Chart"
-          >
-            <i data-lucide="pie-chart" class="w-4 h-4"></i>
-            <span>Yearly Analytics</span>
-          </button>
-
-          <!-- New Routing Slip Button -->
-          <button
-            id="btn-open-new-modal"
-            type="button"
-            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-sm transition cursor-pointer"
-          >
-            <i data-lucide="plus-circle" class="w-4 h-4"></i>
-            <span>New Routing Slip</span>
-          </button>
-
-          <!-- Logged-In User Badge, Edit Profile & Logout -->
-          <div class="inline-flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-xl bg-white/95 border border-emerald-200/90 shadow-2xs text-xs">
-            <div class="leading-tight text-left">
-              <p id="header-user-name" class="font-bold text-slate-900 text-[11px]">Staff</p>
-              <p id="header-user-unit" class="text-[10px] text-[#14532d] font-bold">Unit</p>
-            </div>
-            <button
-              id="btn-edit-profile"
-              type="button"
-              class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 transition cursor-pointer"
-              title="Edit Name & Sender Info"
-            >
-              <i data-lucide="user-pen" class="w-3.5 h-3.5"></i>
-            </button>
-            <button
-              id="btn-logout"
-              type="button"
-              class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer"
-              title="Sign Out / Switch Staff"
-            >
-              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-              <span class="hidden sm:inline">Log Out</span>
-            </button>
-          </div>
         </div>
-      </div>
+      </aside>
     </div>
-  </header>
 
-  <!-- ==================== MAIN CONTENT ==================== -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 md:py-6 space-y-6">
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="flex-1 min-w-0 space-y-6">
 
     <!-- CRASH RECOVERY SELF-HEAL BANNER -->
     <section id="crash-recovery-banner" class="hidden rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 shadow-sm">
@@ -710,8 +896,8 @@
       </div>
     </section>
 
-    <!-- 1. KPI SUMMARY CARDS (Desktop/Tablet Grid; hidden on phone via #btn-mobile-kpi-summary) -->
-    <section aria-label="Document Summary Statistics" class="hidden md:grid md:grid-cols-2 lg:grid-cols-5 gap-4">
+    <!-- 1. KPI SUMMARY CARDS (Desktop/Tablet Grid for Admin; Staff uses sidebar & #dock-btn-summary) -->
+    <section id="desktop-kpi-section" aria-label="Document Summary Statistics" class="hidden md:grid md:grid-cols-2 xl:grid-cols-5 gap-3.5">
       <div id="kpi-card-total" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between cursor-pointer hover:border-emerald-400 transition" title="Click to show all documents">
         <div>
           <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Documents</p>
@@ -818,7 +1004,7 @@
     </section>
 
     <!-- 3. DOCUMENT LIST TABLE / CARDS -->
-    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+    <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">Document Routing Registry</h2>
@@ -853,15 +1039,12 @@
       <div class="hidden md:block overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
-            <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              <th class="py-3.5 px-5">Reference Control No.</th>
+            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wide text-slate-500">
+              <th class="py-3.5 px-5">Ref No.</th>
               <th class="py-3.5 px-4">Subject</th>
-              <th class="py-3.5 px-4">Current Location</th>
-              <th class="py-3.5 px-4">Time &amp; ARTA Status</th>
+              <th class="py-3.5 px-4">Location</th>
               <th class="py-3.5 px-4">Status</th>
-              <th class="py-3.5 px-4">Last Action Requested</th>
-              <th class="py-3.5 px-4">Last Updated</th>
-              <th class="py-3.5 px-5 text-right">Action</th>
+              <th class="py-3.5 px-5 text-right">Updated</th>
             </tr>
           </thead>
           <tbody id="doc-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
@@ -904,6 +1087,7 @@
       </div>
     </section>
   </main>
+  </div><!-- /#app-shell -->
 
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
@@ -2621,7 +2805,27 @@
       document.getElementById('mobile-kpi-modal')?.classList.add('hidden');
       document.getElementById('mobile-account-modal')?.classList.add('hidden');
       document.getElementById('mobile-bottom-dock-wrap')?.classList.add('hidden');
-      ['dock-btn-completed', 'dock-btn-yearly', 'dock-btn-staff', 'dock-btn-scope-all', 'dock-btn-scope-inbox', 'dock-btn-scope-sent'].forEach((id) => {
+      const desktopSidebarWrap = document.getElementById('desktop-sidebar-wrap');
+      if (desktopSidebarWrap) {
+        desktopSidebarWrap.classList.add('hidden');
+        desktopSidebarWrap.classList.remove('md:block');
+      }
+      document.getElementById('sidebar-unit-shortcuts-wrap')?.classList.add('hidden');
+      document.getElementById('sidebar-staff-summary-wrap')?.classList.add('hidden');
+      [
+        'btn-manage-staff',
+        'btn-admin-completed-reports',
+        'btn-admin-yearly-analytics',
+        'sidebar-btn-scope-all',
+        'sidebar-btn-scope-inbox',
+        'sidebar-btn-scope-sent',
+        'dock-btn-completed',
+        'dock-btn-yearly',
+        'dock-btn-staff',
+        'dock-btn-scope-all',
+        'dock-btn-scope-inbox',
+        'dock-btn-scope-sent',
+      ].forEach((id) => {
         const btn = document.getElementById(id);
         if (!btn) return;
         btn.classList.add('hidden');
@@ -2736,6 +2940,13 @@
       });
     }
 
+    function formatDisplayDateOnly(isoStr) {
+      if (!isoStr) return '—';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return isoStr;
+      return d.toLocaleDateString('en-PH', { month: 'short', day: '2-digit', year: 'numeric' });
+    }
+
     function formatShortDate(isoStr) {
       if (!isoStr) return '';
       const d = new Date(isoStr);
@@ -2824,14 +3035,22 @@
         elapsedMs === 0 && endTime > startTime
           ? '0m (Weekend)'
           : `${formatDurationHuman(elapsedMs)} (Mon–Fri)`;
+      const shortTime =
+        elapsedMs === 0 && endTime > startTime ? '0m' : formatDurationHuman(elapsedMs);
+      const pct = doc.status === 'COMPLETED' ? 100 : Math.min(100, Math.round((elapsedHours / cfg.maxHours) * 100));
+      const isNearDue = doc.status !== 'COMPLETED' && !isOverdue && (elapsedHours / cfg.maxHours) >= 0.75;
 
       return {
         priorityKey,
         priorityLabel: cfg.label,
         badgeClass: cfg.badgeClass,
         maxHours: cfg.maxHours,
+        days: cfg.days,
         elapsedMs,
         elapsedText,
+        shortTime,
+        pct,
+        isNearDue,
         isOverdue,
         overdueLabel,
       };
@@ -4015,6 +4234,16 @@
       if (mReturned) mReturned.textContent = returned;
       if (mCompleted) mCompleted.textContent = completed;
       if (dockBadge) dockBadge.textContent = total;
+      const sbTotal = document.getElementById('sb-kpi-total');
+      const sbActive = document.getElementById('sb-kpi-active');
+      const sbOverdue = document.getElementById('sb-kpi-overdue');
+      const sbReturned = document.getElementById('sb-kpi-returned');
+      const sbCompleted = document.getElementById('sb-kpi-completed');
+      if (sbTotal) sbTotal.textContent = total;
+      if (sbActive) sbActive.textContent = active;
+      if (sbOverdue) sbOverdue.textContent = overdueDocs.length;
+      if (sbReturned) sbReturned.textContent = returned;
+      if (sbCompleted) sbCompleted.textContent = completed;
 
       const banner = document.getElementById('arta-overdue-banner');
       if (overdueDocs.length > 0) {
@@ -4069,6 +4298,50 @@
           btn.classList.toggle('bg-white/22', isActive);
           btn.classList.toggle('text-white', isActive);
           btn.classList.toggle('text-slate-300', !isActive);
+        });
+        const sbAllLabel = document.getElementById('sidebar-scope-all-label');
+        const sbAllBadge = document.getElementById('sidebar-scope-all-badge');
+        const sbInboxBadge = document.getElementById('sidebar-scope-inbox-badge');
+        const sbSentBadge = document.getElementById('sidebar-scope-sent-badge');
+        if (sbAllLabel) sbAllLabel.textContent = `All (${unitInfo.short})`;
+        if (sbAllBadge) {
+          sbAllBadge.textContent = allCount;
+          sbAllBadge.className =
+            selectedStaffScope === 'ALL'
+              ? 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-950 shrink-0'
+              : allCount > 0
+              ? 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-[#14532d] shrink-0'
+              : 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 text-slate-600 shrink-0';
+        }
+        if (sbInboxBadge) {
+          sbInboxBadge.textContent = inboxCount;
+          sbInboxBadge.className =
+            selectedStaffScope === 'INBOX' || inboxCount > 0
+              ? 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-950 shrink-0'
+              : 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 text-slate-600 shrink-0';
+        }
+        if (sbSentBadge) {
+          sbSentBadge.textContent = sentCount;
+          sbSentBadge.className =
+            selectedStaffScope === 'SENT'
+              ? 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-950 shrink-0'
+              : sentCount > 0
+              ? 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-[#14532d] shrink-0'
+              : 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 text-slate-600 shrink-0';
+        }
+        document.querySelectorAll('#desktop-sidebar [data-sidebar-scope]').forEach((btn) => {
+          const isActive = selectedStaffScope === btn.getAttribute('data-sidebar-scope');
+          btn.classList.toggle('bg-[#14532d]', isActive);
+          btn.classList.toggle('text-white', isActive);
+          btn.classList.toggle('shadow-sm', isActive);
+          btn.classList.toggle('text-slate-800', !isActive);
+          btn.classList.toggle('hover:bg-white/85', !isActive);
+          btn.classList.toggle('hover:shadow-2xs', !isActive);
+          const chip = btn.querySelector('[data-sidebar-icon-chip]');
+          if (chip) {
+            const idleClasses = chip.getAttribute('data-chip-idle') || '';
+            chip.className = `w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition ${isActive ? 'bg-white/20 text-white' : idleClasses}`;
+          }
         });
         container.innerHTML = scopes
           .map((scope) => {
@@ -4154,6 +4427,52 @@
           renderDashboard();
         });
       });
+
+      const sbShortcuts = document.getElementById('sidebar-unit-shortcuts');
+      if (sbShortcuts) {
+        let sbHtml = `
+          <button
+            type="button"
+            data-sidebar-unit-pill="ALL"
+            class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer text-left ${selectedUnitFilter === 'ALL' ? 'bg-[#14532d] text-white shadow-sm' : 'text-slate-700 hover:bg-white/85 hover:shadow-2xs'}"
+          >
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span class="w-7 h-7 rounded-lg text-[10px] font-extrabold flex items-center justify-center shrink-0 ${selectedUnitFilter === 'ALL' ? 'bg-white/20 text-white' : 'bg-emerald-100/85 text-[#14532d]'}">ALL</span>
+              <span class="truncate">All Units</span>
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${selectedUnitFilter === 'ALL' ? 'bg-amber-400 text-slate-950' : activeTotal > 0 ? 'bg-emerald-100 text-[#14532d]' : 'bg-slate-200/70 text-slate-500'}">${activeTotal}</span>
+          </button>
+        `;
+        UNITS.forEach((u) => {
+          const count = visibleDocs.filter(
+            (d) => d.status !== 'COMPLETED' && normalizeUnitId(d.currentUnit) === u.id
+          ).length;
+          const isSelected = selectedUnitFilter === u.id;
+          const tag = (u.short || u.id).slice(0, 4).toUpperCase();
+          sbHtml += `
+            <button
+              type="button"
+              data-sidebar-unit-pill="${escapeHtml(u.id)}"
+              class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer text-left ${isSelected ? 'bg-[#14532d] text-white shadow-sm' : 'text-slate-700 hover:bg-white/85 hover:shadow-2xs'}"
+            >
+              <span class="flex items-center gap-2.5 min-w-0">
+                <span class="w-7 h-7 rounded-lg text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-100/90 text-slate-700'}">${escapeHtml(tag)}</span>
+                <span class="truncate">${escapeHtml(u.name)}</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${isSelected ? 'bg-amber-400 text-slate-950' : count > 0 ? 'bg-emerald-100 text-[#14532d]' : 'bg-slate-200/70 text-slate-500'}">${count}</span>
+            </button>
+          `;
+        });
+        sbShortcuts.innerHTML = sbHtml;
+        sbShortcuts.querySelectorAll('[data-sidebar-unit-pill]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedUnitFilter = btn.getAttribute('data-sidebar-unit-pill') || 'ALL';
+            dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
+            renderDashboard();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+      }
     }
 
     function getStatusBadgeHtml(status) {
@@ -4206,52 +4525,40 @@
           const lastEntry = doc.history && doc.history.length ? doc.history[doc.history.length - 1] : null;
           const lastAction = lastEntry ? getActionText(lastEntry.actionNo) : '—';
           const isOutgoing = isDocumentOutgoingForCurrentUser(doc);
-          const staffLocationBadge = !isCurrentUserAdmin()
-            ? isOutgoing
-              ? `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">Sent &bull; View-Only</span>`
-              : `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">In Your Unit</span>`
-            : '';
-          const actionBtnClass = isOutgoing
-            ? 'bg-slate-100 text-slate-700 group-hover:bg-slate-800 group-hover:text-white'
-            : 'bg-emerald-50 text-[#14532d] group-hover:bg-[#14532d] group-hover:text-white';
-          const actionBtnLabel = isOutgoing ? 'View / Track' : 'Track / Route';
+          const staffLocationLine =
+            !isCurrentUserAdmin() && doc.status !== 'COMPLETED'
+              ? isOutgoing
+                ? `<div class="text-[11px] text-slate-400 mt-0.5">Sent (View-Only)</div>`
+                : `<div class="text-[11px] font-semibold text-emerald-700 mt-0.5">In Your Unit</div>`
+              : '';
+          const artaLine =
+            doc.status === 'COMPLETED'
+              ? ''
+              : arta.isOverdue
+              ? `<div class="text-[11px] font-bold text-rose-600 mt-1">Overdue (${escapeHtml(arta.shortTime)})</div>`
+              : `<div class="text-[11px] text-slate-500 mt-1">${escapeHtml(arta.shortTime)} elapsed</div>`;
 
           return `
-            <tr data-doc-id="${escapeHtml(doc.id)}" class="hover:bg-emerald-50/40 transition cursor-pointer group">
-              <td class="py-3.5 px-5 whitespace-nowrap">
-                <div class="font-mono text-xs font-bold text-[#14532d] group-hover:underline">${escapeHtml(doc.refNo)}</div>
-                <span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${arta.badgeClass}">${escapeHtml(arta.priorityLabel)}</span>
+            <tr data-doc-id="${escapeHtml(doc.id)}" class="hover:bg-emerald-50/50 transition cursor-pointer group">
+              <td class="py-4 px-5 whitespace-nowrap align-top">
+                <span class="font-mono text-[13px] font-bold text-[#14532d] group-hover:underline">${escapeHtml(doc.refNo)}</span>
               </td>
-              <td class="py-3.5 px-4 max-w-xs">
-                <p class="font-semibold text-slate-900 line-clamp-2 leading-snug">${escapeHtml(doc.subject)}</p>
-                ${lastEntry?.sender ? `<p class="text-[11px] text-slate-500 mt-0.5">Last Sender: ${escapeHtml(lastEntry.sender)}</p>` : ''}
+              <td class="py-4 px-4 align-top max-w-md">
+                <p class="text-[15px] font-bold text-slate-900 leading-snug line-clamp-1" title="${escapeHtml(doc.subject)}">${escapeHtml(doc.subject)}</p>
+                <p class="text-xs text-slate-500 mt-0.5 truncate">${lastEntry?.sender ? `${escapeHtml(lastEntry.sender)} &bull; ` : ''}${escapeHtml(lastAction)}</p>
               </td>
-              <td class="py-3.5 px-4 whitespace-nowrap">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200">
-                  <i data-lucide="map-pin" class="w-3 h-3 text-emerald-700"></i>
-                  <span>${escapeHtml(unitInfo.name)}</span>
-                </span>
-                ${staffLocationBadge ? `<div>${staffLocationBadge}</div>` : ''}
+              <td class="py-4 px-4 whitespace-nowrap align-top" title="${escapeHtml(unitInfo.name)}">
+                <div class="text-[13px] font-bold text-slate-800">${escapeHtml(unitInfo.short || unitInfo.name)}</div>
+                ${staffLocationLine}
               </td>
-              <td class="py-3.5 px-4 whitespace-nowrap">
-                <div class="text-xs font-semibold text-slate-700">${escapeHtml(arta.elapsedText)}</div>
-                ${
-                  arta.isOverdue
-                    ? `<span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white animate-pulse">OVERDUE &bull; ${escapeHtml(arta.overdueLabel)}</span>`
-                    : `<span class="text-[10px] text-emerald-700 font-medium">Within ARTA Window</span>`
-                }
-              </td>
-              <td class="py-3.5 px-4 whitespace-nowrap">
+              <td class="py-4 px-4 whitespace-nowrap align-top">
                 ${getStatusBadgeHtml(doc.status)}
-                ${pendingQueueIds.has(doc.id) ? `<div class="mt-1"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">Pending Sync</span></div>` : ''}
+                ${artaLine}
+                ${pendingQueueIds.has(doc.id) ? `<div class="text-[11px] font-semibold text-amber-700 mt-0.5">Pending Sync</div>` : ''}
               </td>
-              <td class="py-3.5 px-4 text-xs text-slate-600 max-w-[180px] truncate">${escapeHtml(lastAction)}</td>
-              <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-500">${escapeHtml(formatDisplayDateTime(doc.updatedAt))}</td>
-              <td class="py-3.5 px-5 whitespace-nowrap text-right">
-                <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition ${actionBtnClass}">
-                  <span>${actionBtnLabel}</span>
-                  <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
-                </span>
+              <td class="py-4 px-5 whitespace-nowrap text-right align-top">
+                <div class="text-[13px] font-medium text-slate-700">${escapeHtml(formatDisplayDateOnly(doc.updatedAt))}</div>
+                <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(formatShortTime(doc.updatedAt))}</div>
               </td>
             </tr>
           `;
@@ -4262,32 +4569,29 @@
         .map((doc) => {
           const unitInfo = getUnitInfo(doc.currentUnit);
           const arta = getDocArtaStatus(doc);
+          const lastEntry = doc.history && doc.history.length ? doc.history[doc.history.length - 1] : null;
+          const lastAction = lastEntry ? getActionText(lastEntry.actionNo) : '—';
           const isOutgoing = isDocumentOutgoingForCurrentUser(doc);
-          const mobileScopeBadge = !isCurrentUserAdmin()
-            ? isOutgoing
-              ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">Sent &bull; View-Only</span>`
-              : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">In Your Unit</span>`
-            : '';
+          const mobileScopeLine =
+            !isCurrentUserAdmin() && doc.status !== 'COMPLETED'
+              ? isOutgoing
+                ? `<span class="text-slate-400"> &bull; Sent (View-Only)</span>`
+                : `<span class="text-emerald-700 font-semibold"> &bull; In Your Unit</span>`
+              : '';
           return `
-            <div data-doc-id="${escapeHtml(doc.id)}" class="p-4 hover:bg-emerald-50/40 transition cursor-pointer space-y-2.5">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <span class="font-mono text-xs font-bold text-[#14532d] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">${escapeHtml(doc.refNo)}</span>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  ${mobileScopeBadge}
-                  ${pendingQueueIds.has(doc.id) ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">Pending Sync</span>` : ''}
-                  ${getStatusBadgeHtml(doc.status)}
-                </div>
+            <div data-doc-id="${escapeHtml(doc.id)}" class="p-4 bg-white hover:bg-emerald-50/40 transition cursor-pointer space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-bold text-[#14532d]">${escapeHtml(doc.refNo)}</span>
+                ${getStatusBadgeHtml(doc.status)}
               </div>
-              <p class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(doc.subject)}</p>
-              <div class="flex items-center justify-between text-xs text-slate-600 flex-wrap gap-2">
-                <span class="font-semibold text-slate-800">Location: ${escapeHtml(unitInfo.name)}</span>
-                <span>${escapeHtml(formatDisplayDateTime(doc.updatedAt))}</span>
+              <p class="text-[15px] font-bold text-slate-900 leading-snug">${escapeHtml(doc.subject)}</p>
+              <p class="text-xs text-slate-500">${lastEntry?.sender ? `${escapeHtml(lastEntry.sender)} &bull; ` : ''}${escapeHtml(lastAction)}</p>
+              <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+                <span>Location: <strong class="text-slate-800">${escapeHtml(unitInfo.short || unitInfo.name)}</strong>${mobileScopeLine}</span>
+                <span>${escapeHtml(formatDisplayDateOnly(doc.updatedAt))}</span>
               </div>
-              ${
-                arta.isOverdue
-                  ? `<div><span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white animate-pulse">OVERDUE &bull; ${escapeHtml(arta.overdueLabel)} (${escapeHtml(arta.elapsedText)})</span></div>`
-                  : ''
-              }
+              ${arta.isOverdue ? `<div class="text-xs font-bold text-rose-600">Overdue (${escapeHtml(arta.shortTime)})</div>` : ''}
+              ${pendingQueueIds.has(doc.id) ? `<div class="text-[11px] font-semibold text-amber-700">Pending Sync</div>` : ''}
             </div>
           `;
         })
@@ -5234,8 +5538,8 @@
       const lastEntry = history[history.length - 1] || {};
       const selectedActionNo = Number(lastEntry.actionNo || 0);
 
-      // Build 5 routing table rows (populating logged movements + blank lines for manual routing)
-      const TOTAL_TABLE_ROWS = 5;
+      // Build 10 routing table rows matching the official PCA Region X Routing Slip PDF
+      const TOTAL_TABLE_ROWS = 10;
       const visibleHistory = history.slice(-TOTAL_TABLE_ROWS);
       let tableRowsHtml = '';
 
@@ -5256,7 +5560,7 @@
             : entry.remarks || '';
 
           tableRowsHtml += `
-            <tr class="h-[15.5px] text-[7.3px] leading-tight">
+            <tr class="h-[21px] text-[7.5px] leading-tight">
               <td class="border border-black px-1 py-0.5 font-semibold truncate max-w-[95px]">${escapeHtml(fromCell)}</td>
               <td class="border border-black px-1 py-0.5 font-semibold truncate max-w-[95px]">${escapeHtml(toCell)}</td>
               <td class="border border-black px-1 py-0.5 text-center whitespace-nowrap">${escapeHtml(dateCell)}</td>
@@ -5268,7 +5572,7 @@
           `;
         } else {
           tableRowsHtml += `
-            <tr class="h-[15.5px]">
+            <tr class="h-[21px]">
               <td class="border border-black px-1 py-0.5">&nbsp;</td>
               <td class="border border-black px-1 py-0.5">&nbsp;</td>
               <td class="border border-black px-1 py-0.5">&nbsp;</td>
@@ -5292,11 +5596,8 @@
           .map((act) => {
             const isChecked = act.no === selectedActionNo;
             return `
-              <div class="flex items-start gap-1 text-[7.1px] leading-[1.18]">
-                <span class="inline-flex items-center justify-center w-2.5 h-2.5 border border-black text-[6.8px] font-bold shrink-0 mt-[0.5px] ${isChecked ? 'bg-emerald-100' : 'bg-white'}">
-                  ${isChecked ? '&#10003;' : ''}
-                </span>
-                <span class="${isChecked ? 'font-extrabold underline' : 'font-medium'}">${act.no} ${escapeHtml(act.text)}</span>
+              <div class="flex items-start gap-1 text-[7.2px] leading-[1.28]">
+                <span class="${isChecked ? 'bg-emerald-100/90 px-0.5 rounded underline font-extrabold text-black' : 'font-bold text-black'}">${isChecked ? '&#10003; ' : ''}${act.no} ${escapeHtml(act.text)}</span>
               </div>
             `;
           })
@@ -5304,60 +5605,60 @@
 
       const activeBgSrc = customBgDataUrl || DEFAULT_LETTERHEAD_BG;
       const letterheadBgHtml = activeBgSrc
-        ? `<img src="${escapeHtml(activeBgSrc)}" alt="PCA Region X Letterhead" onerror="this.style.display='none'" class="absolute inset-0 w-full h-full object-fill opacity-100 pointer-events-none select-none z-0" />`
+        ? `<img src="${escapeHtml(activeBgSrc)}" alt="PCA Region X Letterhead" onerror="this.style.display='none'" class="absolute top-0 left-0 w-full h-auto max-w-none pointer-events-none select-none z-0" />`
         : '';
 
       containerEl.innerHTML = `
         ${letterheadBgHtml}
 
-        <!-- Exact Official PCA Region X Routing Slip Layout (ROUTING-SLIP_R10 2.pdf) with User Letterhead BG -->
-        <div class="relative z-10 flex flex-col justify-between h-full text-black select-none">
+        <!-- Exact Official PCA Region X Routing Slip Layout (ROUTING-SLIP_R10) -->
+        <div class="relative z-10 flex flex-col justify-start h-full text-black select-none">
 
-          <!-- TOP OFFICIAL HEADER + SPACE FOR LETTERHEAD LOGOS + UNIQUE QR CODE -->
-          <div class="relative flex items-center justify-center min-h-[86px] pb-1 border-b border-[#14532d]/80">
-            <!-- Centered letterhead text cleared from left logos and right QR code -->
-            <div class="w-full text-center leading-[1.18] px-[195px]">
-              <p class="text-[6.8px] font-semibold uppercase tracking-wide text-slate-800">REPUBLIC OF THE PHILIPPINES</p>
-              <p class="text-[7.3px] font-bold uppercase tracking-wide text-[#14532d]">DEPARTMENT OF AGRICULTURE</p>
-              <p class="text-[9.2px] font-black uppercase tracking-tight text-[#14532d]">PHILIPPINE COCONUT AUTHORITY</p>
-              <p class="text-[7.3px] font-bold text-slate-900">Region X - Northern Mindanao</p>
-              <p class="text-[6.6px] text-slate-700">Zone 3, Poblacion, El Salvador City, Misamis Oriental, 9017</p>
-              <p class="text-[6.6px] text-slate-700">Tel. No.: (088) 851-9668 | Email Address: pca_regionx@pca.gov.ph</p>
+          <!-- TOP OFFICIAL HEADER + UNSTRETCHED LOGOS + REF CONTROL NO. BOX & QR CODE -->
+          <div class="relative flex items-center justify-center min-h-[84px] pt-1">
+            <!-- Centered formal serif agency text cleared from left logos and right Ref No + QR -->
+            <div class="w-full font-serif text-center leading-[1.16] px-[210px]">
+              <p class="text-[7.2px] font-normal uppercase text-black">REPUBLIC OF THE PHILIPPINES</p>
+              <p class="text-[7.8px] font-bold uppercase text-black">DEPARTMENT OF AGRICULTURE</p>
+              <p class="text-[9.5px] font-bold uppercase tracking-tight text-black">PHILIPPINE COCONUT AUTHORITY</p>
+              <p class="text-[8px] font-bold text-black">Region X &ndash; Northern Mindanao</p>
+              <p class="text-[6.2px] font-sans text-[#14532d]">Zone 3, Poblacion, El Salvador City, Misamis Oriental, 9017</p>
+              <p class="text-[6.2px] font-sans text-[#14532d]">Tel. No.: (088) 851-9668 &vert; Email Address: <span class="text-sky-700 underline">pca_regionx@pca.gov.ph</span></p>
             </div>
 
-            <!-- Right: Unique Document QR Code -->
-            <div class="absolute right-0 top-0 flex flex-col items-center bg-white/95 p-0.5 rounded border border-black shrink-0">
-              <div id="${escapeHtml(qrElementId)}" class="slip-qr-box w-[72px] h-[72px] flex items-center justify-center"></div>
-              <span class="text-[5.8px] font-extrabold tracking-tight text-slate-900 mt-0.5">SCAN TO TRACK</span>
-            </div>
-          </div>
-
-          <!-- ROUTING SLIP TITLE & REFERENCE CONTROL NO. -->
-          <div class="flex items-center justify-between gap-2 my-0.5">
-            <span class="text-[10.5px] font-black tracking-widest uppercase text-black">ROUTING SLIP</span>
-            <div class="text-[8.3px] font-bold">
-              <span>REFERENCE CONTROL NO.:</span>
-              <span class="font-mono font-extrabold text-[9.2px] underline ml-1">${escapeHtml(doc.refNo)}</span>
+            <!-- Right: Official Reference Control No. Box + Unique QR Code -->
+            <div class="absolute right-0 top-1 flex items-center gap-2 shrink-0">
+              <div class="flex flex-col items-start">
+                <span class="text-[7px] font-extrabold uppercase text-black mb-0.5 whitespace-nowrap">REFERENCE CONTROL NO.:</span>
+                <div class="border border-black bg-white px-2 py-1 min-w-[130px] text-center font-mono text-[8.5px] font-extrabold text-black leading-none">${escapeHtml(doc.refNo)}</div>
+              </div>
+              <div class="flex flex-col items-center bg-white p-0.5 border border-black shrink-0">
+                <div id="${escapeHtml(qrElementId)}" class="slip-qr-box w-[64px] h-[64px] flex items-center justify-center"></div>
+                <span class="text-[5.5px] font-extrabold tracking-tight text-black mt-0.5">SCAN TO TRACK</span>
+              </div>
             </div>
           </div>
+
+          <!-- CENTERED OFFICIAL TITLE -->
+          <div class="text-center text-[11px] font-black tracking-wide uppercase text-black leading-tight mt-0.5 mb-0.5">ROUTING SLIP</div>
 
           <!-- SUBJECT BOX -->
-          <div class="border border-black px-2 py-0.5 bg-white/85 text-[8.2px] mb-0.5">
+          <div class="border border-black px-2 py-[3px] bg-white text-[8.3px] mb-[4px] leading-tight">
             <span class="font-bold uppercase">SUBJECT:</span>
-            <span class="font-bold ml-1">${escapeHtml(doc.subject)}</span>
+            <span class="font-bold ml-1.5">${escapeHtml(doc.subject)}</span>
           </div>
 
-          <!-- 7-COLUMN ROUTING MOVEMENT TABLE -->
-          <table class="w-full border-collapse border border-black bg-white/85 table-fixed mb-0.5">
+          <!-- 7-COLUMN ROUTING MOVEMENT TABLE (10 ROWS) -->
+          <table class="w-full border-collapse border border-black bg-white table-fixed">
             <thead>
-              <tr class="bg-slate-100/90 text-[6.5px] font-extrabold text-center leading-[1.12]">
-                <th class="border border-black px-1 py-0.5 w-[16%]">FROM<br/><span class="font-normal text-[5.8px]">(Province / Unit &amp; Last Name)</span></th>
-                <th class="border border-black px-1 py-0.5 w-[16%]">FOR/TO<br/><span class="font-normal text-[5.8px]">(Province / Unit &amp; Last Name)</span></th>
-                <th class="border border-black px-1 py-0.5 w-[10%]">DATE</th>
-                <th class="border border-black px-1 py-0.5 w-[10%]">TIME</th>
-                <th class="border border-black px-1 py-0.5 w-[15%]">SENDER<br/><span class="font-normal text-[5.8px]">(Full Name &amp; Signature)</span></th>
-                <th class="border border-black px-1 py-0.5 w-[8%]">ACTION<br/>NO.</th>
-                <th class="border border-black px-1 py-0.5 w-[25%]">COMMENTS/REMARKS</th>
+              <tr class="bg-white text-[6.6px] font-extrabold text-center leading-[1.12]">
+                <th class="border border-black px-1 py-1 w-[16%]">FROM<br/><span class="font-normal text-[5.8px]">(Province / Unit &amp; Last Name)</span></th>
+                <th class="border border-black px-1 py-1 w-[16%]">FOR / TO<br/><span class="font-normal text-[5.8px]">(Province / Unit &amp; Last Name)</span></th>
+                <th class="border border-black px-1 py-1 w-[10%]">DATE</th>
+                <th class="border border-black px-1 py-1 w-[10%]">TIME</th>
+                <th class="border border-black px-1 py-1 w-[15%]">SENDER<br/><span class="font-normal text-[5.8px]">(Full Name &amp; Signature)</span></th>
+                <th class="border border-black px-1 py-1 w-[8%]">ACTION<br/>NO.</th>
+                <th class="border border-black px-1 py-1 w-[25%]">COMMENTS/REMARKS</th>
               </tr>
             </thead>
             <tbody>
@@ -5365,21 +5666,19 @@
             </tbody>
           </table>
 
-          <!-- ACTION REQUESTED (1 - 16) -->
-          <div class="border border-black px-2 py-0.5 bg-white/85 mb-0.5">
-            <p class="text-[7.2px] font-extrabold uppercase tracking-wide mb-0.5">ACTION REQUESTED:</p>
-            <div class="grid grid-cols-4 gap-x-2">
+          <!-- ACTION REQUESTED (1 - 16) + OFFICIAL RED NOTE CONNECTED TO TABLE -->
+          <div class="border-x border-b border-black px-2 pt-1 pb-1 bg-white">
+            <p class="text-[7.5px] font-extrabold uppercase tracking-wide text-black mb-1">ACTION REQUESTED:</p>
+            <div class="grid grid-cols-4 gap-x-2 mb-1.5">
               <div class="space-y-[1px]">${renderActionCol(col1)}</div>
               <div class="space-y-[1px]">${renderActionCol(col2)}</div>
               <div class="space-y-[1px]">${renderActionCol(col3)}</div>
               <div class="space-y-[1px]">${renderActionCol(col4)}</div>
             </div>
+            <p class="text-[6.3px] italic font-bold text-[#c00000] leading-[1.15]">
+              Note: Do not annotate this form with actions such as APPROVAL, DISAPPROVAL, CONCURRENCE, or any similar remarks. All endorsements or decisions must be recorded through the prescribed channels.
+            </p>
           </div>
-
-          <!-- OFFICIAL NOTE -->
-          <p class="text-[6.4px] italic text-slate-900 leading-[1.15] bg-white/75 px-1 rounded">
-            <strong>Note:</strong> Do not annotate this form with actions such as APPROVAL, DISAPPROVAL, CONCURRENCE, or any similar remarks. All endorsements or decisions must be recorded through the prescribed channels.
-          </p>
         </div>
       `;
 
@@ -5390,8 +5689,8 @@
         try {
           new window.QRCode(qrBox, {
             text: buildTrackUrl(doc.refNo),
-            width: 72,
-            height: 72,
+            width: 64,
+            height: 64,
             colorDark: '#000000',
             colorLight: '#ffffff',
             correctLevel: window.QRCode.CorrectLevel.M,
@@ -6268,6 +6567,26 @@
 
       document.getElementById('btn-open-new-modal')?.addEventListener('click', openNewModal);
       document.getElementById('dock-btn-new')?.addEventListener('click', openNewModal);
+      document.getElementById('sidebar-btn-new')?.addEventListener('click', openNewModal);
+      document.querySelectorAll('#desktop-sidebar [data-sidebar-scope]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedStaffScope = btn.getAttribute('data-sidebar-scope') || 'ALL';
+          dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
+          renderDashboard();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+      document.querySelectorAll('#sidebar-staff-summary-wrap [data-sb-kpi-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const statusVal = btn.getAttribute('data-sb-kpi-filter') || 'ALL';
+          selectedStatusFilter = statusVal;
+          const statusEl = document.getElementById('status-filter');
+          if (statusEl) statusEl.value = statusVal;
+          dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
+          renderDocumentList();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
       document.getElementById('btn-close-new-modal')?.addEventListener('click', closeNewModal);
       document.getElementById('btn-cancel-new-modal')?.addEventListener('click', closeNewModal);
       document.getElementById('new-doc-backdrop')?.addEventListener('click', closeNewModal);
@@ -6725,9 +7044,25 @@
       if (nameEl) nameEl.textContent = session.fullName;
       if (unitEl) unitEl.textContent = session.label;
       const isAdmin = isCurrentUserAdmin();
-      document.getElementById('btn-manage-staff')?.classList.toggle('hidden', !isAdmin);
-      document.getElementById('btn-admin-completed-reports')?.classList.toggle('hidden', !isAdmin);
-      document.getElementById('btn-admin-yearly-analytics')?.classList.toggle('hidden', !isAdmin);
+      ['btn-manage-staff', 'btn-admin-completed-reports', 'btn-admin-yearly-analytics'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.classList.toggle('hidden', !isAdmin);
+        btn.classList.toggle('flex', isAdmin);
+      });
+      ['sidebar-btn-scope-all', 'sidebar-btn-scope-inbox', 'sidebar-btn-scope-sent'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.classList.toggle('hidden', isAdmin);
+        btn.classList.toggle('flex', !isAdmin);
+      });
+      document.getElementById('sidebar-unit-shortcuts-wrap')?.classList.toggle('hidden', !isAdmin);
+      document.getElementById('sidebar-staff-summary-wrap')?.classList.toggle('hidden', isAdmin);
+      document.getElementById('desktop-kpi-section')?.classList.toggle('md:grid', isAdmin);
+      const desktopSidebarWrap = document.getElementById('desktop-sidebar-wrap');
+      if (desktopSidebarWrap) {
+        desktopSidebarWrap.classList.add('hidden', 'md:block');
+      }
 
       const completedOpt = document.getElementById('status-filter-opt-completed');
       const statusEl = document.getElementById('status-filter');
@@ -6775,32 +7110,36 @@
       const unitFilterBlock = document.getElementById('unit-filter-block');
       if (unitFilterBlock) {
         unitFilterBlock.classList.toggle('hidden', !isAdmin);
-        unitFilterBlock.classList.toggle('md:block', !isAdmin);
+        unitFilterBlock.classList.toggle('md:hidden', isAdmin);
+        unitFilterBlock.classList.remove('md:block');
       }
       const searchDivider = document.getElementById('search-bar-divider');
       if (searchDivider) {
         searchDivider.classList.toggle('pt-3', isAdmin);
         searchDivider.classList.toggle('border-t', isAdmin);
         searchDivider.classList.toggle('border-slate-100', isAdmin);
-        searchDivider.classList.toggle('md:pt-3', !isAdmin);
-        searchDivider.classList.toggle('md:border-t', !isAdmin);
-        searchDivider.classList.toggle('md:border-slate-100', !isAdmin);
+        searchDivider.classList.toggle('md:pt-0', isAdmin);
+        searchDivider.classList.toggle('md:border-t-0', isAdmin);
+        searchDivider.classList.remove('md:pt-3', 'md:border-t', 'md:border-slate-100');
       }
       const mAccName = document.getElementById('m-acc-name');
       const mAccUnit = document.getElementById('m-acc-unit');
       const dockInitials = document.getElementById('dock-user-initials');
+      const sidebarInitials = document.getElementById('sidebar-user-initials');
       if (mAccName) mAccName.textContent = session.fullName;
       if (mAccUnit) mAccUnit.textContent = session.label;
-      if (dockInitials) {
+      if (dockInitials || sidebarInitials) {
         const parts = String(session.fullName || '')
           .trim()
           .split(/\s+/)
           .filter(Boolean);
-        const initials =
+        const initials = (
           parts.length >= 2
             ? `${parts[0][0]}${parts[parts.length - 1][0]}`
-            : (parts[0] || 'US').slice(0, 2);
-        dockInitials.textContent = initials.toUpperCase();
+            : (parts[0] || 'US').slice(0, 2)
+        ).toUpperCase();
+        if (dockInitials) dockInitials.textContent = initials;
+        if (sidebarInitials) sidebarInitials.textContent = initials;
       }
       safeRenderIcons();
     }
@@ -7203,9 +7542,26 @@
         clearCachedDocumentsForStaff(staffIdToClear);
         clearCachedProfile(staffIdToClear);
         clearSessionSensitiveState();
-        document.getElementById('btn-manage-staff')?.classList.add('hidden');
-        document.getElementById('btn-admin-completed-reports')?.classList.add('hidden');
-        document.getElementById('btn-admin-yearly-analytics')?.classList.add('hidden');
+        [
+          'btn-manage-staff',
+          'btn-admin-completed-reports',
+          'btn-admin-yearly-analytics',
+          'sidebar-btn-scope-all',
+          'sidebar-btn-scope-inbox',
+          'sidebar-btn-scope-sent',
+        ].forEach((id) => {
+          const btn = document.getElementById(id);
+          if (!btn) return;
+          btn.classList.add('hidden');
+          btn.classList.remove('flex');
+        });
+        document.getElementById('sidebar-unit-shortcuts-wrap')?.classList.add('hidden');
+        document.getElementById('sidebar-staff-summary-wrap')?.classList.add('hidden');
+        const desktopSidebarWrap = document.getElementById('desktop-sidebar-wrap');
+        if (desktopSidebarWrap) {
+          desktopSidebarWrap.classList.add('hidden');
+          desktopSidebarWrap.classList.remove('md:block');
+        }
         document.getElementById('admin-completed-modal')?.classList.add('hidden');
         document.getElementById('admin-yearly-modal')?.classList.add('hidden');
         document.getElementById('mobile-kpi-modal')?.classList.add('hidden');
