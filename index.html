@@ -597,7 +597,7 @@
 
     <!-- 1. KPI SUMMARY CARDS -->
     <section aria-label="Document Summary Statistics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-      <div id="kpi-card-completed" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between cursor-pointer hover:border-emerald-400 transition" title="Click to view completed documents">
+      <div id="kpi-card-total" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between cursor-pointer hover:border-emerald-400 transition" title="Click to show all documents">
         <div>
           <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Documents</p>
           <p id="kpi-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
@@ -608,7 +608,7 @@
         </div>
       </div>
 
-      <div id="kpi-card-completed" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between cursor-pointer hover:border-emerald-400 transition" title="Click to view completed documents">
+      <div id="kpi-card-active" class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex items-center justify-between cursor-pointer hover:border-emerald-400 transition" title="Click to filter active/in-transit documents">
         <div>
           <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Active / In-Transit</p>
           <p id="kpi-active" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
@@ -744,6 +744,27 @@
 
       <!-- Mobile Card List View -->
       <div id="doc-mobile-list" class="md:hidden divide-y divide-slate-100"></div>
+
+      <!-- Pagination & Older Archive Footer -->
+      <div id="doc-list-footer" class="hidden px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-slate-600">
+        <span id="doc-list-footer-info" class="font-medium"></span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button
+            id="btn-show-more-docs"
+            type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-emerald-50 text-[#14532d] border border-emerald-200 shadow-2xs transition cursor-pointer"
+          >
+            Show More
+          </button>
+          <button
+            id="btn-load-older-archive"
+            type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition cursor-pointer"
+          >
+            Load Older Archive
+          </button>
+        </div>
+      </div>
 
       <!-- Empty State -->
       <div id="empty-state" class="hidden py-14 px-6 text-center">
@@ -1731,12 +1752,30 @@
     };
 
     const DEFAULT_LETTERHEAD_BG = 'Blue Cute Illustrative Baptism Invitation.png';
+    const DOC_FETCH_LIMIT = 300;
+    const DASHBOARD_PAGE_SIZE = 50;
+    const REALTIME_FALLBACK_POLL_MS = 60000;
+    const DISCONNECTED_POLL_MS = 15000;
+    const VISIBILITY_SYNC_COOLDOWN_MS = 5000;
 
     let currentAuthUser = null; // { staffId, unitId, selectKey, firstName, lastName, fullName, label, station }
     let documents = [];
     let selectedUnitFilter = 'ALL';
     let selectedStatusFilter = 'ALL';
     let searchQuery = '';
+    let dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
+    let loadAllDocumentsMode = false;
+    let hasMoreServerDocs = false;
+    let isRealtimeSubscribed = false;
+    let realtimeReconnectTimeoutId = null;
+    let realtimeReconnectAttempts = 0;
+    let lastSyncCompletedAt = 0;
+    let lastSyncedSignature = '';
+    let autoSyncOnlineHandler = null;
+    let autoSyncOfflineHandler = null;
+    let searchDebounceTimer = null;
+    let completedSearchDebounceTimer = null;
+    let adminCompletedArchiveDocs = null;
     let activeTrackerDocId = null;
     let activePrintDocId = null;
     let printMode = 'single'; // 'single' | 'batch'
@@ -1758,6 +1797,72 @@
     let knownLatestTimestamps = new Map();
     let incomingAlertDocId = null;
     let selectedAuditStationIndex = null;
+
+    function computeDocsSignature(list) {
+      if (!Array.isArray(list) || list.length === 0) return '0|';
+      return `${list.length}|${list
+        .map((d) => `${d.id}:${d.updatedAt || ''}:${d.status || ''}:${d.currentUnit || ''}:${d.subject || ''}:${d.priority || ''}`)
+        .join(',')}`;
+    }
+
+    function isTransientNetworkError(err) {
+      if (!err) return false;
+      if (typeof err.code === 'string' && /^[0-9A-Z]{5}$/.test(err.code)) {
+        return false;
+      }
+      const name = String(err.name || '').toLowerCase();
+      const msg = String(err.message || '').toLowerCase();
+      return (
+        name === 'aborterror' ||
+        name === 'typeerror' ||
+        msg.includes('aborted') ||
+        msg.includes('timeout') ||
+        msg.includes('failed to fetch') ||
+        msg.includes('networkerror') ||
+        msg.includes('load failed') ||
+        msg.includes('network request failed')
+      );
+    }
+
+    function stopAutoSync() {
+      if (autoSyncIntervalId) {
+        clearInterval(autoSyncIntervalId);
+        autoSyncIntervalId = null;
+      }
+      if (realtimeSyncTimeoutId) {
+        clearTimeout(realtimeSyncTimeoutId);
+        realtimeSyncTimeoutId = null;
+      }
+      if (realtimeReconnectTimeoutId) {
+        clearTimeout(realtimeReconnectTimeoutId);
+        realtimeReconnectTimeoutId = null;
+      }
+      if (autoSyncVisibilityHandler) {
+        document.removeEventListener('visibilitychange', autoSyncVisibilityHandler);
+        autoSyncVisibilityHandler = null;
+      }
+      if (autoSyncOnlineHandler) {
+        window.removeEventListener('online', autoSyncOnlineHandler);
+        autoSyncOnlineHandler = null;
+      }
+      if (autoSyncOfflineHandler) {
+        window.removeEventListener('offline', autoSyncOfflineHandler);
+        autoSyncOfflineHandler = null;
+      }
+      isRealtimeSubscribed = false;
+      realtimeReconnectAttempts = 0;
+      if (routingDocumentsChannel) {
+        const ch = routingDocumentsChannel;
+        routingDocumentsChannel = null;
+        try {
+          if (supabaseClient && typeof supabaseClient.removeChannel === 'function') {
+            supabaseClient.removeChannel(ch);
+          }
+        } catch (err) {
+          // Ignore channel cleanup errors
+        }
+      }
+    }
 
     // =========================================================================
     // 2. SAFE STORAGE, PERSISTENT SESSION & HELPER UTILITIES
@@ -1853,6 +1958,12 @@
       selectedUnitFilter = 'ALL';
       selectedStaffScope = 'ALL';
       selectedStatusFilter = 'ALL';
+      dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
+      loadAllDocumentsMode = false;
+      hasMoreServerDocs = false;
+      lastSyncedSignature = '';
+      lastSyncCompletedAt = 0;
+      adminCompletedArchiveDocs = null;
       customBgDataUrl = null;
       currentAuthUser = null;
       documents = [];
@@ -2198,12 +2309,7 @@
             const prevStaffId = currentAuthUser?.staffId;
             clearCachedDocumentsForStaff(prevStaffId);
             clearCachedProfile(prevStaffId);
-            if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
-            autoSyncIntervalId = null;
-            if (autoSyncVisibilityHandler) {
-              document.removeEventListener('visibilitychange', autoSyncVisibilityHandler);
-              autoSyncVisibilityHandler = null;
-            }
+            stopAutoSync();
             clearSessionSensitiveState();
             if (!isPublicTrackMode && !isFocusedQrScanMode) {
               document.getElementById('login-screen')?.classList.remove('hidden');
@@ -2225,13 +2331,22 @@
       if (!dot || !label) return;
       if (connected) {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-        label.textContent = 'Live Sync ON';
-        label.title = 'Connected to Supabase. Changes sync automatically.';
+        label.textContent = isRealtimeSubscribed ? 'Live Sync ON' : 'Cloud Sync ON';
+        label.title = isRealtimeSubscribed
+          ? 'Real-time sync active with Supabase.'
+          : 'Connected to Supabase with periodic fallback sync.';
         if (badge) badge.title = label.title;
       } else {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        label.textContent = 'Local Mode';
-        label.title = detail || 'Supabase is unavailable. Unsaved changes remain on this screen and are not shared.';
+        const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        dot.className = isOffline
+          ? 'w-2 h-2 rounded-full bg-rose-400'
+          : 'w-2 h-2 rounded-full bg-amber-400';
+        label.textContent = isOffline ? 'Offline Mode' : 'Local Mode';
+        label.title =
+          detail ||
+          (isOffline
+            ? 'Offline — waiting for internet connection...'
+            : 'Supabase is unavailable. Unsaved changes remain on this screen and are not shared.');
         if (badge) badge.title = label.title;
       }
     }
@@ -2293,9 +2408,10 @@
 
     function saveDocumentsLocal() {
       if (isPublicTrackMode || !currentAuthUser?.staffId) return;
+      const cappedDocs = getVisibleDocuments().slice(0, DOC_FETCH_LIMIT);
       safeStorageSet(
         `${STORAGE_KEY}:${currentAuthUser.staffId}`,
-        JSON.stringify({ unitId: currentAuthUser.unitId, documents: getVisibleDocuments() })
+        JSON.stringify({ unitId: currentAuthUser.unitId, documents: cappedDocs })
       );
     }
 
@@ -2338,10 +2454,17 @@
         return false;
       }
       const requestController = new AbortController();
-      const timeoutId = setTimeout(() => requestController.abort(), 10000);
+      const timeoutId = setTimeout(() => requestController.abort(), 15000);
       try {
-        const query = client.from(SUPABASE_TABLE).select('*').abortSignal(requestController.signal);
-        const { data, error } = await query.order('updated_at', { ascending: false });
+        let query = client
+          .from(SUPABASE_TABLE)
+          .select('*')
+          .abortSignal(requestController.signal)
+          .order('updated_at', { ascending: false });
+        if (!loadAllDocumentsMode) {
+          query = query.limit(DOC_FETCH_LIMIT + 1);
+        }
+        const { data, error } = await query;
 
         if (error) throw error;
         if (
@@ -2351,12 +2474,28 @@
           return false;
         }
 
+        let rawRows = Array.isArray(data) ? data : [];
+        if (!loadAllDocumentsMode && rawRows.length > DOC_FETCH_LIMIT) {
+          hasMoreServerDocs = true;
+          rawRows = rawRows.slice(0, DOC_FETCH_LIMIT);
+        } else {
+          hasMoreServerDocs = false;
+        }
+
+        lastSyncCompletedAt = Date.now();
         updateCloudStatusUI(true);
         const isFirstSync = knownLatestTimestamps.size === 0;
-        const freshDocs = Array.isArray(data) ? data.map(mapRowToDoc) : [];
+        const freshDocs = rawRows.map(mapRowToDoc);
+        const newSig = computeDocsSignature(freshDocs);
 
+        if (!isFirstSync && silent && newSig === lastSyncedSignature && documents.length === freshDocs.length) {
+          return true;
+        }
+
+        lastSyncedSignature = newSig;
         checkIncomingDocumentsForStation(freshDocs, isFirstSync);
         documents = freshDocs;
+        adminCompletedArchiveDocs = null;
         saveDocumentsLocal();
 
         renderDashboard();
@@ -2374,7 +2513,7 @@
         updateCloudStatusUI(
           false,
           timedOut
-            ? 'Supabase did not respond within 10 seconds. Check your internet connection and try again.'
+            ? 'Supabase did not respond within 15 seconds. Check your internet connection and try again.'
             : 'Could not sync with Supabase. Check your internet connection and database configuration.'
         );
         if (!silent) {
@@ -2430,25 +2569,37 @@
         }
         return { ok: false, error: 'Supabase is unavailable.' };
       }
-      const requestController = new AbortController();
-      const timeoutId = setTimeout(() => requestController.abort(), 10000);
-      try {
-        const { error } = await client
-          .from(SUPABASE_TABLE)
-          .upsert(mapDocToRow(doc), { onConflict: 'id' })
-          .abortSignal(requestController.signal);
-        if (error) throw error;
-        updateCloudStatusUI(true);
-        return { ok: true };
-      } catch (err) {
-        updateCloudStatusUI(false);
-        if (!silentError) {
-          showToast(`Cloud save failed: ${err.message}. This change was not saved.`, 'warning');
+      const rowPayload = mapDocToRow(doc);
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const requestController = new AbortController();
+        const timeoutId = setTimeout(() => requestController.abort(), 15000);
+        try {
+          const { error } = await client
+            .from(SUPABASE_TABLE)
+            .upsert(rowPayload, { onConflict: 'id' })
+            .abortSignal(requestController.signal);
+          if (error) throw error;
+          updateCloudStatusUI(true);
+          lastSyncCompletedAt = Date.now();
+          return { ok: true };
+        } catch (err) {
+          lastErr = err;
+          if (attempt === 0 && isTransientNetworkError(err)) {
+            await new Promise((resolve) => setTimeout(resolve, 800));
+            continue;
+          }
+          break;
+        } finally {
+          clearTimeout(timeoutId);
         }
-        return { ok: false, error: err.message };
-      } finally {
-        clearTimeout(timeoutId);
       }
+      updateCloudStatusUI(false);
+      const errMsg = lastErr?.message || 'Network error while saving.';
+      if (!silentError) {
+        showToast(`Cloud save failed: ${errMsg}. This change was not saved.`, 'warning');
+      }
+      return { ok: false, error: errMsg };
     }
 
     async function deleteDocFromSupabase(docId) {
@@ -2458,68 +2609,268 @@
         showToast('Cloud delete failed: Supabase is unavailable. Nothing was deleted.', 'warning');
         return { ok: false, error: 'Supabase is unavailable.' };
       }
-      const requestController = new AbortController();
-      const timeoutId = setTimeout(() => requestController.abort(), 10000);
-      try {
-        const { data, error } = await client
-          .from(SUPABASE_TABLE)
-          .delete()
-          .eq('id', docId)
-          .select('id')
-          .abortSignal(requestController.signal);
-        if (error) throw error;
-        if (!Array.isArray(data) || data.length === 0) {
-          throw new Error('The routing slip was not deleted by the active account permissions.');
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const requestController = new AbortController();
+        const timeoutId = setTimeout(() => requestController.abort(), 15000);
+        try {
+          const { data, error } = await client
+            .from(SUPABASE_TABLE)
+            .delete()
+            .eq('id', docId)
+            .select('id')
+            .abortSignal(requestController.signal);
+          if (error) throw error;
+          if (!Array.isArray(data) || data.length === 0) {
+            throw new Error('The routing slip was not deleted by the active account permissions.');
+          }
+          updateCloudStatusUI(true);
+          lastSyncCompletedAt = Date.now();
+          return { ok: true };
+        } catch (err) {
+          lastErr = err;
+          if (attempt === 0 && isTransientNetworkError(err)) {
+            await new Promise((resolve) => setTimeout(resolve, 800));
+            continue;
+          }
+          break;
+        } finally {
+          clearTimeout(timeoutId);
         }
-        updateCloudStatusUI(true);
-        return { ok: true };
+      }
+      updateCloudStatusUI(false);
+      const errMsg = lastErr?.message || 'Network error while deleting.';
+      showToast(`Could not delete the routing slip from Supabase: ${errMsg}`, 'warning');
+      return { ok: false, error: errMsg };
+    }
+
+    function applyRealtimePayload(payload) {
+      if (!payload || isPublicTrackMode) return;
+      const eventType = payload.eventType;
+
+      if (isFocusedQrScanMode) {
+        const trackRef = getTrackRefFromUrl().toLowerCase();
+        const newRow = payload.new || null;
+        const oldRow = payload.old || null;
+        const matchesId =
+          Boolean(activeTrackerDocId) &&
+          (newRow?.id === activeTrackerDocId || oldRow?.id === activeTrackerDocId);
+        const matchesRef =
+          Boolean(trackRef) &&
+          (String(newRow?.ref_no || '').toLowerCase() === trackRef ||
+            String(oldRow?.ref_no || '').toLowerCase() === trackRef);
+        if (!matchesId && !matchesRef) return;
+
+        if (eventType === 'DELETE') {
+          void loadFocusedScannedDocument(getTrackRefFromUrl());
+          return;
+        }
+        if (newRow && newRow.id && newRow.ref_no) {
+          const updatedDoc = mapRowToDoc(newRow);
+          documents = [updatedDoc];
+          knownLatestTimestamps.set(updatedDoc.id, updatedDoc.updatedAt || updatedDoc.createdAt);
+          lastSyncCompletedAt = Date.now();
+          updateCloudStatusUI(true);
+          if (activeTrackerDocId === updatedDoc.id) {
+            renderRoadmapOnly(updatedDoc);
+          }
+        } else {
+          void loadFocusedScannedDocument(getTrackRefFromUrl());
+        }
+        return;
+      }
+
+      if (eventType === 'DELETE') {
+        const deletedId = payload.old?.id;
+        if (!deletedId) {
+          if (realtimeSyncTimeoutId) clearTimeout(realtimeSyncTimeoutId);
+          realtimeSyncTimeoutId = setTimeout(() => {
+            realtimeSyncTimeoutId = null;
+            void syncFromSupabase(true, true);
+          }, 250);
+          return;
+        }
+        const beforeLen = documents.length;
+        documents = documents.filter((d) => d.id !== deletedId);
+        knownLatestTimestamps.delete(deletedId);
+        if (adminCompletedArchiveDocs) {
+          adminCompletedArchiveDocs = adminCompletedArchiveDocs.filter((d) => d.id !== deletedId);
+        }
+        if (documents.length !== beforeLen) {
+          lastSyncedSignature = computeDocsSignature(documents);
+          lastSyncCompletedAt = Date.now();
+          saveDocumentsLocal();
+          renderDashboard();
+          if (activeTrackerDocId === deletedId) {
+            closeTrackerModal();
+            showToast('This routing slip was deleted from the registry.', 'warning');
+          }
+          if (!document.getElementById('admin-completed-modal')?.classList.contains('hidden')) {
+            renderAdminCompletedReport();
+          }
+        }
+        return;
+      }
+
+      const row = payload.new;
+      if (!row || !row.id || !row.ref_no) {
+        if (realtimeSyncTimeoutId) clearTimeout(realtimeSyncTimeoutId);
+        realtimeSyncTimeoutId = setTimeout(() => {
+          realtimeSyncTimeoutId = null;
+          void syncFromSupabase(true, true);
+        }, 250);
+        return;
+      }
+
+      const incomingDoc = mapRowToDoc(row);
+      const existingIdx = documents.findIndex((d) => d.id === incomingDoc.id);
+
+      if (!canCurrentUserViewDocument(incomingDoc)) {
+        if (existingIdx >= 0) {
+          documents.splice(existingIdx, 1);
+          knownLatestTimestamps.delete(incomingDoc.id);
+          lastSyncedSignature = computeDocsSignature(documents);
+          lastSyncCompletedAt = Date.now();
+          saveDocumentsLocal();
+          renderDashboard();
+          if (activeTrackerDocId === incomingDoc.id) closeTrackerModal();
+        }
+        return;
+      }
+
+      checkIncomingDocumentsForStation([incomingDoc], false);
+
+      if (existingIdx >= 0) {
+        documents[existingIdx] = incomingDoc;
+      } else {
+        documents.unshift(incomingDoc);
+      }
+      documents.sort(
+        (a, b) =>
+          new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
+      );
+      if (!loadAllDocumentsMode && documents.length > DOC_FETCH_LIMIT) {
+        documents = documents.slice(0, DOC_FETCH_LIMIT);
+        hasMoreServerDocs = true;
+      }
+      if (incomingDoc.status === 'COMPLETED' || adminCompletedArchiveDocs?.some((d) => d.id === incomingDoc.id)) {
+        adminCompletedArchiveDocs = null;
+      }
+
+      lastSyncedSignature = computeDocsSignature(documents);
+      lastSyncCompletedAt = Date.now();
+      updateCloudStatusUI(true);
+      saveDocumentsLocal();
+      renderDashboard();
+      if (activeTrackerDocId === incomingDoc.id) {
+        renderRoadmapOnly(incomingDoc);
+      }
+      if (!document.getElementById('admin-completed-modal')?.classList.contains('hidden')) {
+        if (isCurrentUserAdmin() && loadAllDocumentsMode === false && hasMoreServerDocs) {
+          void ensureAllCompletedDocsLoadedForAdmin();
+        }
+        renderAdminCompletedReport();
+      }
+    }
+
+    function scheduleAdaptiveAutoSync() {
+      if (isPublicTrackMode) return;
+      if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
+      const pollMs = isRealtimeSubscribed ? REALTIME_FALLBACK_POLL_MS : DISCONNECTED_POLL_MS;
+      autoSyncIntervalId = setInterval(() => {
+        if (document.hidden || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+          return;
+        }
+        void syncFromSupabase(true);
+      }, pollMs);
+    }
+
+    function setupRealtimeChannel() {
+      if (isPublicTrackMode) return;
+      const client = initSupabaseClient();
+      if (!client || routingDocumentsChannel) return;
+      try {
+        routingDocumentsChannel = client
+          .channel(`public:routing_documents:${syncSessionGeneration}`)
+          .on('postgres_changes', { event: '*', schema: 'public', table: SUPABASE_TABLE }, (payload) => {
+            applyRealtimePayload(payload);
+          })
+          .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+              isRealtimeSubscribed = true;
+              realtimeReconnectAttempts = 0;
+              updateCloudStatusUI(true);
+              scheduleAdaptiveAutoSync();
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+              isRealtimeSubscribed = false;
+              scheduleAdaptiveAutoSync();
+              if (routingDocumentsChannel) {
+                const brokenChannel = routingDocumentsChannel;
+                routingDocumentsChannel = null;
+                try {
+                  client.removeChannel(brokenChannel);
+                } catch (err) {
+                  // Ignore removeChannel failures
+                }
+              }
+              if (currentAuthUser && !isPublicTrackMode && !realtimeReconnectTimeoutId) {
+                const delay = Math.min(30000, 5000 * Math.pow(2, realtimeReconnectAttempts));
+                realtimeReconnectAttempts += 1;
+                realtimeReconnectTimeoutId = setTimeout(() => {
+                  realtimeReconnectTimeoutId = null;
+                  if (currentAuthUser && !isPublicTrackMode && navigator.onLine !== false) {
+                    setupRealtimeChannel();
+                  }
+                }, delay);
+              }
+            }
+          });
       } catch (err) {
-        updateCloudStatusUI(false);
-        showToast(`Could not delete the routing slip from Supabase: ${err.message}`, 'warning');
-        return { ok: false, error: err.message };
-      } finally {
-        clearTimeout(timeoutId);
+        isRealtimeSubscribed = false;
+        scheduleAdaptiveAutoSync();
       }
     }
 
     function startAutoSync() {
       if (isPublicTrackMode) return;
-      if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
+      scheduleAdaptiveAutoSync();
 
-      // Periodic 10-second background sync
-      autoSyncIntervalId = setInterval(() => {
-        syncFromSupabase(true);
-      }, 10000);
-
-      // Sync immediately when switching back to browser tab
       if (autoSyncVisibilityHandler) {
         document.removeEventListener('visibilitychange', autoSyncVisibilityHandler);
       }
       autoSyncVisibilityHandler = () => {
         if (!document.hidden) {
-          syncFromSupabase(true);
+          if (!isRealtimeSubscribed && navigator.onLine !== false) {
+            setupRealtimeChannel();
+          }
+          if (Date.now() - lastSyncCompletedAt >= VISIBILITY_SYNC_COOLDOWN_MS) {
+            void syncFromSupabase(true);
+          }
         }
       };
       document.addEventListener('visibilitychange', autoSyncVisibilityHandler);
 
-      // Supabase Realtime subscription
-      const client = initSupabaseClient();
-      if (client && !routingDocumentsChannel) {
-        try {
-          routingDocumentsChannel = client
-            .channel('public:routing_documents')
-            .on('postgres_changes', { event: '*', schema: 'public', table: SUPABASE_TABLE }, () => {
-              if (realtimeSyncTimeoutId) clearTimeout(realtimeSyncTimeoutId);
-              realtimeSyncTimeoutId = setTimeout(() => {
-                realtimeSyncTimeoutId = null;
-                syncFromSupabase(true, true);
-              }, 250);
-            })
-            .subscribe();
-        } catch (err) {
-          // Polling fallback remains active
-        }
+      if (autoSyncOnlineHandler) {
+        window.removeEventListener('online', autoSyncOnlineHandler);
       }
+      autoSyncOnlineHandler = () => {
+        updateCloudStatusUI(true);
+        if (!isRealtimeSubscribed) setupRealtimeChannel();
+        void syncFromSupabase(true);
+        showToast('Internet connection restored — synced latest routing slips.');
+      };
+      window.addEventListener('online', autoSyncOnlineHandler);
+
+      if (autoSyncOfflineHandler) {
+        window.removeEventListener('offline', autoSyncOfflineHandler);
+      }
+      autoSyncOfflineHandler = () => {
+        updateCloudStatusUI(false, 'Offline — waiting for internet connection...');
+        showToast('No internet connection detected. Viewing cached records until back online.', 'warning');
+      };
+      window.addEventListener('offline', autoSyncOfflineHandler);
+
+      setupRealtimeChannel();
     }
 
     // =========================================================================
@@ -2942,6 +3293,7 @@
         container.querySelectorAll('[data-staff-scope]').forEach((btn) => {
           btn.addEventListener('click', () => {
             selectedStaffScope = btn.getAttribute('data-staff-scope') || 'ALL';
+            dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
             renderDashboard();
           });
         });
@@ -2995,6 +3347,7 @@
       container.querySelectorAll('[data-unit-pill]').forEach((btn) => {
         btn.addEventListener('click', () => {
           selectedUnitFilter = btn.getAttribute('data-unit-pill');
+          dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
           renderDashboard();
         });
       });
@@ -3012,23 +3365,38 @@
 
     function renderDocumentList() {
       const filtered = getFilteredDocuments();
+      const visibleSlice = filtered.slice(0, dashboardVisibleLimit);
       const tbody = document.getElementById('doc-table-body');
       const mobileList = document.getElementById('doc-mobile-list');
       const emptyState = document.getElementById('empty-state');
       const resultsCount = document.getElementById('results-count');
+      const footerEl = document.getElementById('doc-list-footer');
+      const footerInfo = document.getElementById('doc-list-footer-info');
+      const showMoreBtn = document.getElementById('btn-show-more-docs');
+      const loadOlderBtn = document.getElementById('btn-load-older-archive');
 
-      resultsCount.textContent = `${filtered.length} document${filtered.length === 1 ? '' : 's'}`;
+      resultsCount.textContent = `${filtered.length} document${filtered.length === 1 ? '' : 's'}${hasMoreServerDocs && !loadAllDocumentsMode ? '+' : ''}`;
 
       if (filtered.length === 0) {
         tbody.innerHTML = '';
         mobileList.innerHTML = '';
         emptyState.classList.remove('hidden');
+        if (hasMoreServerDocs && !loadAllDocumentsMode) {
+          footerEl?.classList.remove('hidden');
+          if (footerInfo) {
+            footerInfo.textContent = 'Searching latest 300 documents. Need older records?';
+          }
+          showMoreBtn?.classList.add('hidden');
+          loadOlderBtn?.classList.remove('hidden');
+        } else {
+          footerEl?.classList.add('hidden');
+        }
         return;
       }
 
       emptyState.classList.add('hidden');
 
-      tbody.innerHTML = filtered
+      tbody.innerHTML = visibleSlice
         .map((doc) => {
           const unitInfo = getUnitInfo(doc.currentUnit);
           const arta = getDocArtaStatus(doc);
@@ -3084,7 +3452,7 @@
         })
         .join('');
 
-      mobileList.innerHTML = filtered
+      mobileList.innerHTML = visibleSlice
         .map((doc) => {
           const unitInfo = getUnitInfo(doc.currentUnit);
           const arta = getDocArtaStatus(doc);
@@ -3118,12 +3486,31 @@
         })
         .join('');
 
-      document.querySelectorAll('[data-doc-id]').forEach((el) => {
-        el.addEventListener('click', () => {
-          const id = el.getAttribute('data-doc-id');
-          openTrackerModal(id);
-        });
-      });
+      const hasMoreLocal = filtered.length > visibleSlice.length;
+      const showArchiveBtn = hasMoreServerDocs && !loadAllDocumentsMode;
+      if (footerEl) {
+        if (hasMoreLocal || showArchiveBtn) {
+          footerEl.classList.remove('hidden');
+          if (footerInfo) {
+            footerInfo.textContent = `Showing ${visibleSlice.length} of ${filtered.length} loaded document${filtered.length === 1 ? '' : 's'}${showArchiveBtn ? ' (latest 300 from cloud)' : ''}`;
+          }
+          if (showMoreBtn) {
+            if (hasMoreLocal) {
+              const remaining = filtered.length - visibleSlice.length;
+              const nextBatch = Math.min(DASHBOARD_PAGE_SIZE, remaining);
+              showMoreBtn.textContent = `Show ${nextBatch} More (${remaining} remaining)`;
+              showMoreBtn.classList.remove('hidden');
+            } else {
+              showMoreBtn.classList.add('hidden');
+            }
+          }
+          if (loadOlderBtn) {
+            loadOlderBtn.classList.toggle('hidden', !showArchiveBtn);
+          }
+        } else {
+          footerEl.classList.add('hidden');
+        }
+      }
 
       safeRenderIcons();
     }
@@ -3265,11 +3652,11 @@
         `;
       }
 
-      // Build Metro Stations from history
+      // Build Metro Stations from history (collapse consecutive identical stations)
       const stations = [];
       if (history.length > 0) {
         stations.push({
-          unitId: history[0].fromUnit,
+          unitId: normalizeUnitId(history[0].fromUnit),
           label: getUnitInfo(history[0].fromUnit).short,
           fullName: getUnitInfo(history[0].fromUnit).fullName,
           state: 'completed',
@@ -3290,16 +3677,27 @@
             state = 'returned';
           }
 
-          stations.push({
-            unitId: h.toUnit,
-            label: getUnitInfo(h.toUnit).short,
-            fullName: getUnitInfo(h.toUnit).fullName,
-            state,
-            timestamp: h.timestamp,
-            actor: h.sender,
-            note: h.isReturn ? `Returned: ${h.returnReason || 'May Mali'}` : getActionText(h.actionNo),
-            historyIndex: idx,
-          });
+          const destUnitId = normalizeUnitId(h.toUnit);
+          const noteText = h.isReturn ? `Returned: ${h.returnReason || 'May Mali'}` : getActionText(h.actionNo);
+          const prevStation = stations[stations.length - 1];
+          if (prevStation && normalizeUnitId(prevStation.unitId) === destUnitId) {
+            prevStation.state = state;
+            prevStation.timestamp = h.timestamp;
+            prevStation.actor = h.sender;
+            prevStation.note = noteText;
+            prevStation.historyIndex = idx;
+          } else {
+            stations.push({
+              unitId: destUnitId,
+              label: getUnitInfo(destUnitId).short,
+              fullName: getUnitInfo(destUnitId).fullName,
+              state,
+              timestamp: h.timestamp,
+              actor: h.sender,
+              note: noteText,
+              historyIndex: idx,
+            });
+          }
         });
       }
 
@@ -3906,14 +4304,46 @@
       return Math.max(0, endMs - startMs);
     }
 
+    async function ensureAllCompletedDocsLoadedForAdmin() {
+      if (
+        !isCurrentUserAdmin() ||
+        loadAllDocumentsMode ||
+        !hasMoreServerDocs ||
+        Array.isArray(adminCompletedArchiveDocs)
+      ) {
+        return;
+      }
+      const client = initSupabaseClient();
+      if (!client) return;
+      try {
+        const { data, error } = await client
+          .from(SUPABASE_TABLE)
+          .select('*')
+          .eq('status', 'COMPLETED')
+          .order('updated_at', { ascending: false });
+        if (error) throw error;
+        if (Array.isArray(data)) {
+          adminCompletedArchiveDocs = data.map(mapRowToDoc);
+          if (!document.getElementById('admin-completed-modal')?.classList.contains('hidden')) {
+            renderAdminCompletedReport();
+          }
+        }
+      } catch (err) {
+        console.warn('Could not load full completed archive:', err);
+      }
+    }
+
     function getCompletedReportRows() {
       const search = (document.getElementById('completed-report-search')?.value || '').trim().toLowerCase();
       const unitFilter = document.getElementById('completed-report-unit')?.value || 'ALL';
       const fromDate = document.getElementById('completed-report-from')?.value || '';
       const toDate = document.getElementById('completed-report-to')?.value || '';
 
-      return documents
-        .filter((doc) => doc.status === 'COMPLETED')
+      const sourceCompleted = Array.isArray(adminCompletedArchiveDocs)
+        ? adminCompletedArchiveDocs
+        : documents.filter((doc) => doc.status === 'COMPLETED');
+
+      return sourceCompleted
         .filter((doc) => {
           if (unitFilter !== 'ALL' && !isUnitInvolvedInDocument(doc, unitFilter)) {
             return false;
@@ -4156,7 +4586,13 @@
         btn.addEventListener('click', () => {
           const docId = btn.getAttribute('data-completed-view-id');
           document.getElementById('admin-completed-modal')?.classList.add('hidden');
-          if (docId) openTrackerModal(docId);
+          if (docId) {
+            if (!documents.some((d) => d.id === docId) && Array.isArray(adminCompletedArchiveDocs)) {
+              const archivedDoc = adminCompletedArchiveDocs.find((d) => d.id === docId);
+              if (archivedDoc) documents.push(archivedDoc);
+            }
+            openTrackerModal(docId);
+          }
         });
       });
 
@@ -4167,14 +4603,67 @@
     // 10. EVENT LISTENERS (DASHBOARD, NEW SLIP, ROUTING, PRINT, DELETE)
     // =========================================================================
     function initEventListeners() {
-      // Search & Status Filter
-      document.getElementById('search-input')?.addEventListener('input', (e) => {
-        searchQuery = e.target.value;
+      // Delegated row click handlers for table and mobile list
+      document.getElementById('doc-table-body')?.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-doc-id]');
+        if (row) openTrackerModal(row.getAttribute('data-doc-id'));
+      });
+      document.getElementById('doc-mobile-list')?.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-doc-id]');
+        if (card) openTrackerModal(card.getAttribute('data-doc-id'));
+      });
+
+      // Pagination & Load Older Archive buttons
+      document.getElementById('btn-show-more-docs')?.addEventListener('click', () => {
+        dashboardVisibleLimit += DASHBOARD_PAGE_SIZE;
         renderDocumentList();
+      });
+      document.getElementById('btn-load-older-archive')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        if (btn) btn.disabled = true;
+        loadAllDocumentsMode = true;
+        try {
+          const ok = await syncFromSupabase(false);
+          if (ok) {
+            showToast(`Loaded full archive (${documents.length} routing slips).`);
+          } else {
+            loadAllDocumentsMode = false;
+          }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
+      // Search & Status Filter (debounced search)
+      document.getElementById('search-input')?.addEventListener('input', (e) => {
+        const val = e.target.value;
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(() => {
+          searchQuery = val;
+          dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
+          renderDocumentList();
+        }, 180);
       });
 
       document.getElementById('status-filter')?.addEventListener('change', (e) => {
         selectedStatusFilter = e.target.value;
+        dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
+        renderDocumentList();
+      });
+
+      // KPI Total & Active Quick Filters
+      document.getElementById('kpi-card-total')?.addEventListener('click', () => {
+        selectedStatusFilter = 'ALL';
+        const statusEl = document.getElementById('status-filter');
+        if (statusEl) statusEl.value = 'ALL';
+        dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
+        renderDocumentList();
+      });
+      document.getElementById('kpi-card-active')?.addEventListener('click', () => {
+        selectedStatusFilter = 'IN_PROGRESS';
+        const statusEl = document.getElementById('status-filter');
+        if (statusEl) statusEl.value = 'IN_PROGRESS';
+        dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
         renderDocumentList();
       });
 
@@ -4182,6 +4671,7 @@
       const filterOverdueHandler = () => {
         selectedStatusFilter = 'OVERDUE';
         document.getElementById('status-filter').value = 'OVERDUE';
+        dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
         renderDocumentList();
       };
       document.getElementById('btn-filter-overdue')?.addEventListener('click', filterOverdueHandler);
@@ -4216,6 +4706,7 @@
         }
         completedModal?.classList.remove('hidden');
         renderAdminCompletedReport();
+        void ensureAllCompletedDocsLoadedForAdmin();
       };
       const closeAdminCompletedModal = () => completedModal?.classList.add('hidden');
 
@@ -4227,12 +4718,18 @@
           selectedStatusFilter = 'COMPLETED';
           const statusEl = document.getElementById('status-filter');
           if (statusEl) statusEl.value = 'COMPLETED';
+          dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
           renderDocumentList();
         }
       });
       document.getElementById('btn-close-admin-completed')?.addEventListener('click', closeAdminCompletedModal);
       document.getElementById('admin-completed-backdrop')?.addEventListener('click', closeAdminCompletedModal);
-      document.getElementById('completed-report-search')?.addEventListener('input', renderAdminCompletedReport);
+      document.getElementById('completed-report-search')?.addEventListener('input', () => {
+        if (completedSearchDebounceTimer) clearTimeout(completedSearchDebounceTimer);
+        completedSearchDebounceTimer = setTimeout(() => {
+          renderAdminCompletedReport();
+        }, 180);
+      });
       document.getElementById('completed-report-unit')?.addEventListener('change', renderAdminCompletedReport);
       document.getElementById('completed-report-from')?.addEventListener('change', renderAdminCompletedReport);
       document.getElementById('completed-report-to')?.addEventListener('change', renderAdminCompletedReport);
@@ -4319,6 +4816,11 @@
         const remarks = document.getElementById('new-remarks').value.trim();
 
         if (!subject || !sender) return;
+        if (fromUnit === toUnit) {
+          showToast('FOR/TO (Destination Unit) must be different from FROM (Originating Unit).', 'warning');
+          document.getElementById('new-to-unit')?.focus();
+          return;
+        }
         if (
           !isCurrentUserAdmin() &&
           normalizeUnitId(fromUnit) !== normalizeUnitId(currentAuthUser?.unitId)
@@ -4441,17 +4943,23 @@
         }
         updatedDoc.updatedAt = new Date().toISOString();
 
-        const saveResult = await saveDocToSupabase(updatedDoc);
-        if (!saveResult?.ok) return;
-        Object.assign(doc, updatedDoc);
-        knownLatestTimestamps.set(doc.id, doc.updatedAt);
-        document.getElementById('edit-doc-details-form')?.classList.add('hidden');
-        renderRoadmapOnly(doc);
-        if (!isFocusedQrScanMode) {
-          saveDocumentsLocal();
-          renderDashboard();
+        const saveBtn = e.target.querySelector('button[type="submit"]');
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+          const saveResult = await saveDocToSupabase(updatedDoc);
+          if (!saveResult?.ok) return;
+          Object.assign(doc, updatedDoc);
+          knownLatestTimestamps.set(doc.id, doc.updatedAt);
+          document.getElementById('edit-doc-details-form')?.classList.add('hidden');
+          renderRoadmapOnly(doc);
+          if (!isFocusedQrScanMode) {
+            saveDocumentsLocal();
+            renderDashboard();
+          }
+          showToast('Routing slip details updated.');
+        } finally {
+          if (saveBtn) saveBtn.disabled = false;
         }
-        showToast('Routing slip details updated.');
       });
 
       // Submit Routing / Return Movement
@@ -4476,6 +4984,11 @@
         const markCompleted = !isReturn && document.getElementById('route-mark-completed').checked;
 
         if (!sender) return;
+        if (!markCompleted && fromUnit === toUnit) {
+          showToast('Destination unit must be different from the current unit, unless marking Completed / Filed.', 'warning');
+          document.getElementById('route-to-unit')?.focus();
+          return;
+        }
         if (isReturn && !remarks) {
           showToast('Please enter remarks explaining what needs to be corrected.', 'warning');
           document.getElementById('route-remarks').focus();
@@ -4511,26 +5024,32 @@
           updatedDoc.status = 'IN_PROGRESS';
         }
 
-        const saveResult = await saveDocToSupabase(updatedDoc);
-        if (!saveResult?.ok) return;
-        Object.assign(doc, updatedDoc);
-        knownLatestTimestamps.set(doc.id, doc.updatedAt);
-        if (!isFocusedQrScanMode) {
-          saveDocumentsLocal();
-          renderDashboard();
+        const routeSubmitBtn = document.getElementById('btn-submit-route') || e.target.querySelector('button[type="submit"]');
+        if (routeSubmitBtn) routeSubmitBtn.disabled = true;
+        try {
+          const saveResult = await saveDocToSupabase(updatedDoc);
+          if (!saveResult?.ok) return;
+          Object.assign(doc, updatedDoc);
+          knownLatestTimestamps.set(doc.id, doc.updatedAt);
+          if (!isFocusedQrScanMode) {
+            saveDocumentsLocal();
+            renderDashboard();
+          }
+          openTrackerModal(doc.id);
+          showToast(
+            isReturn
+              ? `Returned ${doc.refNo} to ${getUnitInfo(toUnit).name}.`
+              : markCompleted
+              ? `Marked ${doc.refNo} as Completed / Filed.`
+              : `Routed ${doc.refNo} to ${getUnitInfo(toUnit).name}.`
+          );
+        } finally {
+          if (routeSubmitBtn) routeSubmitBtn.disabled = false;
         }
-        openTrackerModal(doc.id);
-        showToast(
-          isReturn
-            ? `Returned ${doc.refNo} to ${getUnitInfo(toUnit).name}.`
-            : markCompleted
-            ? `Marked ${doc.refNo} as Completed / Filed.`
-            : `Routed ${doc.refNo} to ${getUnitInfo(toUnit).name}.`
-        );
       });
 
       // Reopen Completed Document
-      document.getElementById('btn-reopen-doc')?.addEventListener('click', async () => {
+      document.getElementById('btn-reopen-doc')?.addEventListener('click', async (e) => {
         const doc = documents.find((d) => d.id === activeTrackerDocId);
         if (!doc) return;
         if (!canCurrentUserEditDocument(doc)) {
@@ -4538,31 +5057,37 @@
           showToast('You can only reopen documents currently assigned to your unit.', 'warning');
           return;
         }
-        const reopenedAt = new Date().toISOString();
-        const updatedDoc = JSON.parse(JSON.stringify(doc));
-        updatedDoc.history = Array.isArray(updatedDoc.history) ? updatedDoc.history : [];
-        updatedDoc.history.push({
-          timestamp: reopenedAt,
-          fromUnit: normalizeUnitId(updatedDoc.currentUnit),
-          toUnit: normalizeUnitId(updatedDoc.currentUnit),
-          sender: currentAuthUser.fullName,
-          recipient: '',
-          actionNo: 11,
-          remarks: 'Reopened for further routing.',
-          isReturn: false,
-        });
-        updatedDoc.status = 'IN_PROGRESS';
-        updatedDoc.updatedAt = reopenedAt;
-        const saveResult = await saveDocToSupabase(updatedDoc);
-        if (!saveResult?.ok) return;
-        Object.assign(doc, updatedDoc);
-        knownLatestTimestamps.set(doc.id, doc.updatedAt);
-        if (!isFocusedQrScanMode) {
-          saveDocumentsLocal();
-          renderDashboard();
+        const reopenBtn = e.currentTarget;
+        if (reopenBtn) reopenBtn.disabled = true;
+        try {
+          const reopenedAt = new Date().toISOString();
+          const updatedDoc = JSON.parse(JSON.stringify(doc));
+          updatedDoc.history = Array.isArray(updatedDoc.history) ? updatedDoc.history : [];
+          updatedDoc.history.push({
+            timestamp: reopenedAt,
+            fromUnit: normalizeUnitId(updatedDoc.currentUnit),
+            toUnit: normalizeUnitId(updatedDoc.currentUnit),
+            sender: currentAuthUser.fullName,
+            recipient: '',
+            actionNo: 11,
+            remarks: 'Reopened for further routing.',
+            isReturn: false,
+          });
+          updatedDoc.status = 'IN_PROGRESS';
+          updatedDoc.updatedAt = reopenedAt;
+          const saveResult = await saveDocToSupabase(updatedDoc);
+          if (!saveResult?.ok) return;
+          Object.assign(doc, updatedDoc);
+          knownLatestTimestamps.set(doc.id, doc.updatedAt);
+          if (!isFocusedQrScanMode) {
+            saveDocumentsLocal();
+            renderDashboard();
+          }
+          openTrackerModal(doc.id);
+          showToast(`Reopened ${doc.refNo} for further routing.`);
+        } finally {
+          if (reopenBtn) reopenBtn.disabled = false;
         }
-        openTrackerModal(doc.id);
-        showToast(`Reopened ${doc.refNo} for further routing.`);
       });
 
       // Admin-Only Delete Document Modal
@@ -5128,20 +5653,7 @@
             return;
           }
         }
-        if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
-        autoSyncIntervalId = null;
-        if (autoSyncVisibilityHandler) {
-          document.removeEventListener('visibilitychange', autoSyncVisibilityHandler);
-          autoSyncVisibilityHandler = null;
-        }
-        if (routingDocumentsChannel) {
-          await client.removeChannel(routingDocumentsChannel);
-          routingDocumentsChannel = null;
-        }
-        if (realtimeSyncTimeoutId) {
-          clearTimeout(realtimeSyncTimeoutId);
-          realtimeSyncTimeoutId = null;
-        }
+        stopAutoSync();
         clearCachedDocumentsForStaff(staffIdToClear);
         clearCachedProfile(staffIdToClear);
         clearSessionSensitiveState();
@@ -5240,6 +5752,10 @@
     // =========================================================================
     // 12. APPLICATION BOOTSTRAP
     // =========================================================================
+    window.addEventListener('unhandledrejection', (e) => {
+      console.warn('Handled async error:', e.reason);
+    });
+
     document.addEventListener('DOMContentLoaded', async () => {
       try {
         populateSelectOptions();
