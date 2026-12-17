@@ -770,17 +770,17 @@
 
     <!-- 2. UNIT FILTER PILLS & SEARCH BAR -->
     <section class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm space-y-4">
-      <div>
+      <div id="unit-filter-block">
         <div class="flex items-center justify-between mb-2.5">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
             <i data-lucide="building-2" class="w-3.5 h-3.5 text-emerald-700"></i>
             <span>Filter by Current Unit Location (Active Count)</span>
           </h2>
         </div>
-        <div id="unit-filter-pills" class="flex flex-wrap gap-2"></div>
+        <div id="unit-filter-pills" class="flex flex-nowrap overflow-x-auto md:flex-wrap gap-2 pb-1 md:pb-0"></div>
       </div>
 
-      <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+      <div id="search-bar-divider" class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         <div class="flex items-center gap-2 flex-1">
           <div class="relative flex-1">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
@@ -1966,6 +1966,42 @@
       class="pointer-events-auto mx-auto w-fit max-w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#242526]/95 backdrop-blur-md text-white shadow-[0_10px_28px_rgba(0,0,0,0.38)] border border-white/15"
     >
       <button
+        id="dock-btn-scope-all"
+        data-dock-scope="ALL"
+        type="button"
+        class="hidden relative w-11 h-11 rounded-full items-center justify-center text-slate-200 hover:bg-white/12 active:scale-95 transition cursor-pointer"
+        title="All Unit Documents"
+        aria-label="All Unit Documents"
+      >
+        <i data-lucide="home" class="w-5 h-5"></i>
+        <span id="dock-scope-all-badge" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white flex items-center justify-center shadow">0</span>
+      </button>
+
+      <button
+        id="dock-btn-scope-inbox"
+        data-dock-scope="INBOX"
+        type="button"
+        class="hidden relative w-11 h-11 rounded-full items-center justify-center text-slate-200 hover:bg-white/12 active:scale-95 transition cursor-pointer"
+        title="Inbox / Incoming"
+        aria-label="Inbox / Incoming"
+      >
+        <i data-lucide="inbox" class="w-5 h-5"></i>
+        <span id="dock-scope-inbox-badge" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-950 flex items-center justify-center shadow">0</span>
+      </button>
+
+      <button
+        id="dock-btn-scope-sent"
+        data-dock-scope="SENT"
+        type="button"
+        class="hidden relative w-11 h-11 rounded-full items-center justify-center text-slate-200 hover:bg-white/12 active:scale-95 transition cursor-pointer"
+        title="Sent / Outgoing"
+        aria-label="Sent / Outgoing"
+      >
+        <i data-lucide="send" class="w-5 h-5"></i>
+        <span id="dock-scope-sent-badge" class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white flex items-center justify-center shadow">0</span>
+      </button>
+
+      <button
         id="dock-btn-summary"
         type="button"
         class="relative w-11 h-11 rounded-full flex items-center justify-center text-slate-200 hover:bg-white/12 active:scale-95 transition cursor-pointer"
@@ -2585,7 +2621,7 @@
       document.getElementById('mobile-kpi-modal')?.classList.add('hidden');
       document.getElementById('mobile-account-modal')?.classList.add('hidden');
       document.getElementById('mobile-bottom-dock-wrap')?.classList.add('hidden');
-      ['dock-btn-completed', 'dock-btn-yearly', 'dock-btn-staff'].forEach((id) => {
+      ['dock-btn-completed', 'dock-btn-yearly', 'dock-btn-staff', 'dock-btn-scope-all', 'dock-btn-scope-inbox', 'dock-btn-scope-sent'].forEach((id) => {
         const btn = document.getElementById(id);
         if (!btn) return;
         btn.classList.add('hidden');
@@ -4011,6 +4047,29 @@
           { key: 'INBOX', label: 'Inbox / Incoming', count: inboxCount },
           { key: 'SENT', label: 'Sent / Outgoing', count: sentCount },
         ];
+        const dockAllBtn = document.getElementById('dock-btn-scope-all');
+        const dockAllBadge = document.getElementById('dock-scope-all-badge');
+        const dockInboxBadge = document.getElementById('dock-scope-inbox-badge');
+        const dockSentBadge = document.getElementById('dock-scope-sent-badge');
+        if (dockAllBtn) {
+          dockAllBtn.title = `All (${unitInfo.short})`;
+          dockAllBtn.setAttribute('aria-label', `All (${unitInfo.short})`);
+        }
+        if (dockAllBadge) dockAllBadge.textContent = allCount;
+        if (dockInboxBadge) {
+          dockInboxBadge.textContent = inboxCount;
+          dockInboxBadge.className =
+            inboxCount > 0
+              ? 'absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-950 flex items-center justify-center shadow'
+              : 'absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold bg-slate-600 text-slate-200 flex items-center justify-center shadow';
+        }
+        if (dockSentBadge) dockSentBadge.textContent = sentCount;
+        document.querySelectorAll('#mobile-bottom-dock [data-dock-scope]').forEach((btn) => {
+          const isActive = selectedStaffScope === btn.getAttribute('data-dock-scope');
+          btn.classList.toggle('bg-white/22', isActive);
+          btn.classList.toggle('text-white', isActive);
+          btn.classList.toggle('text-slate-300', !isActive);
+        });
         container.innerHTML = scopes
           .map((scope) => {
             const isSelected = selectedStaffScope === scope.key;
@@ -4054,7 +4113,7 @@
         <button
           type="button"
           data-unit-pill="ALL"
-          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${allActiveClass}"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 whitespace-nowrap ${allActiveClass}"
         >
           <span>All Units</span>
           <span class="px-1.5 py-0.5 rounded-full text-[10px] ${selectedUnitFilter === 'ALL' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}">${activeTotal}</span>
@@ -4079,7 +4138,7 @@
           <button
             type="button"
             data-unit-pill="${escapeHtml(u.id)}"
-            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${btnClass}"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer shrink-0 whitespace-nowrap ${btnClass}"
           >
             <span>${escapeHtml(u.name)}</span>
             <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}">${count}</span>
@@ -6064,6 +6123,14 @@
       document.getElementById('mobile-kpi-backdrop')?.addEventListener('click', closeMobileKpiModal);
 
       // Mobile Floating Bottom Dock actions & Account Modal
+      document.querySelectorAll('#mobile-bottom-dock [data-dock-scope]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedStaffScope = btn.getAttribute('data-dock-scope') || 'ALL';
+          dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
+          renderDashboard();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
       document.getElementById('dock-btn-completed')?.addEventListener('click', openAdminCompletedModal);
       document.getElementById('dock-btn-yearly')?.addEventListener('click', openAdminYearlyModal);
       document.getElementById('dock-btn-staff')?.addEventListener('click', () => {
@@ -6699,6 +6766,26 @@
         btn.classList.toggle('hidden', !isAdmin);
         btn.classList.toggle('flex', isAdmin);
       });
+      ['dock-btn-scope-all', 'dock-btn-scope-inbox', 'dock-btn-scope-sent'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.classList.toggle('hidden', isAdmin);
+        btn.classList.toggle('flex', !isAdmin);
+      });
+      const unitFilterBlock = document.getElementById('unit-filter-block');
+      if (unitFilterBlock) {
+        unitFilterBlock.classList.toggle('hidden', !isAdmin);
+        unitFilterBlock.classList.toggle('md:block', !isAdmin);
+      }
+      const searchDivider = document.getElementById('search-bar-divider');
+      if (searchDivider) {
+        searchDivider.classList.toggle('pt-3', isAdmin);
+        searchDivider.classList.toggle('border-t', isAdmin);
+        searchDivider.classList.toggle('border-slate-100', isAdmin);
+        searchDivider.classList.toggle('md:pt-3', !isAdmin);
+        searchDivider.classList.toggle('md:border-t', !isAdmin);
+        searchDivider.classList.toggle('md:border-slate-100', !isAdmin);
+      }
       const mAccName = document.getElementById('m-acc-name');
       const mAccUnit = document.getElementById('m-acc-unit');
       const dockInitials = document.getElementById('dock-user-initials');
