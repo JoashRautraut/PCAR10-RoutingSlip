@@ -186,6 +186,7 @@
     body.qr-readonly-mode #incoming-alert-popup,
     body.qr-readonly-mode #outgoing-readonly-notice,
     body.qr-readonly-mode #admin-completed-modal,
+    body.qr-readonly-mode #admin-yearly-modal,
     body.qr-readonly-mode #qr-scan-user-bar,
     body.qr-readonly-mode #qr-login-screen {
       display: none !important;
@@ -202,6 +203,7 @@
     body.qr-scan-mode #profile-modal,
     body.qr-scan-mode #staff-admin-modal,
     body.qr-scan-mode #admin-completed-modal,
+    body.qr-scan-mode #admin-yearly-modal,
     body.qr-scan-mode #incoming-alert-popup,
     body.qr-scan-mode #tracker-backdrop,
     body.qr-readonly-mode #tracker-backdrop {
@@ -525,6 +527,16 @@
             <span>Completed Reports</span>
           </button>
 
+          <button
+            id="btn-admin-yearly-analytics"
+            type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-300/30 transition cursor-pointer"
+            title="View Whole-Year Routing Analytics Pie Chart"
+          >
+            <i data-lucide="pie-chart" class="w-4 h-4"></i>
+            <span>Yearly Analytics</span>
+          </button>
+
           <!-- New Routing Slip Button -->
           <button
             id="btn-open-new-modal"
@@ -567,6 +579,65 @@
   <!-- ==================== MAIN CONTENT ==================== -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
+    <!-- CRASH RECOVERY SELF-HEAL BANNER -->
+    <section id="crash-recovery-banner" class="hidden rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-extrabold text-rose-900">Display Recovery Mode</h2>
+            <p id="crash-recovery-msg" class="text-xs text-rose-800 mt-0.5">
+              An unexpected display error occurred. Your cloud data is safe.
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap shrink-0">
+          <button
+            id="btn-safe-reload"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer"
+          >
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+            <span>Reload Page</span>
+          </button>
+          <button
+            id="btn-reset-cache-reload"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-rose-100 text-rose-900 border border-rose-300 transition cursor-pointer"
+          >
+            <span>Reset Local Cache &amp; Reload</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PENDING OFFLINE SYNC QUEUE BANNER -->
+    <section id="pending-sync-banner" class="hidden rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 animate-pulse">
+            <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-extrabold text-amber-950">Pending Offline Routing Changes</h2>
+            <p id="pending-sync-summary" class="text-xs text-amber-900 mt-0.5">
+              You have pending offline routing change(s) waiting to sync.
+            </p>
+          </div>
+        </div>
+        <button
+          id="btn-flush-pending-queue"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-xs transition cursor-pointer self-start sm:self-auto shrink-0"
+        >
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Sync Now</span>
+        </button>
+      </div>
+    </section>
+
     <!-- ARTA OVERDUE DELAY ALERT BANNER -->
     <section id="arta-overdue-banner" class="hidden rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 shadow-sm">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -580,7 +651,7 @@
               <span id="arta-overdue-count-badge" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-600 text-white">0 Overdue</span>
             </div>
             <p id="arta-overdue-summary" class="text-xs text-rose-800 mt-0.5">
-              One or more active documents have exceeded their ARTA processing window (Lagpas 3 Days / Urgent deadline).
+              One or more active documents have exceeded their ARTA processing window (Lagpas 3, 7, or 20 Days deadline).
             </p>
           </div>
         </div>
@@ -666,14 +737,25 @@
       </div>
 
       <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        <div class="relative flex-1">
-          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input
-            id="search-input"
-            type="text"
-            placeholder="Search by Reference Control No., Subject, or Sender..."
-            class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition"
-          />
+        <div class="flex items-center gap-2 flex-1">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              id="search-input"
+              type="text"
+              placeholder="Search by Reference Control No., Subject, or Sender..."
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600 transition"
+            />
+          </div>
+          <button
+            id="btn-cloud-search"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-[#14532d] border border-emerald-200 transition cursor-pointer whitespace-nowrap"
+            title="Search older documents directly in Supabase cloud"
+          >
+            <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+            <span>Search Cloud</span>
+          </button>
         </div>
         <div class="flex items-center gap-2">
           <label for="status-filter" class="text-xs font-semibold text-slate-500 whitespace-nowrap">Status:</label>
@@ -685,7 +767,7 @@
             <option value="IN_PROGRESS">In Progress / Active</option>
             <option value="OVERDUE">ARTA Overdue (Lagpas Deadline)</option>
             <option value="RETURNED">Returned (For Correction)</option>
-            <option value="COMPLETED">Completed / Filed</option>
+            <option id="status-filter-opt-completed" value="COMPLETED">Completed / Filed</option>
           </select>
         </div>
       </div>
@@ -696,7 +778,7 @@
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">Document Routing Registry</h2>
-          <p class="text-xs text-slate-500">Click any document to view its visual roadmap, route to another unit, or print the official slip.</p>
+          <p id="registry-subtitle" class="text-xs text-slate-500">Click any document to view its visual roadmap, route to another unit, or print the official slip.</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
           <button
@@ -997,9 +1079,9 @@
               </label>
               <select id="edit-doc-priority"
                 class="w-full sm:w-auto px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600">
-                <option value="REGULAR">Regular (72 hrs / 3 Days)</option>
-                <option value="PRIORITY">Priority (24 hrs)</option>
-                <option value="URGENT">Urgent (4 hrs)</option>
+                <option value="ARTA_20D">20 Days — Highly Technical (Default)</option>
+                <option value="ARTA_7D">7 Days — Complex</option>
+                <option value="ARTA_3D">3 Days — Simple</option>
               </select>
             </div>
             <div class="flex items-center justify-end gap-2">
@@ -1257,9 +1339,9 @@
               required
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
             >
-              <option value="REGULAR">Regular (3-Day ARTA Standard)</option>
-              <option value="PRIORITY">Priority / Payroll / DV (24 Hours)</option>
-              <option value="URGENT">Urgent / Immediate (4 Hours)</option>
+              <option value="ARTA_20D" selected>20 Days — Highly Technical (Default)</option>
+              <option value="ARTA_7D">7 Days — Complex</option>
+              <option value="ARTA_3D">3 Days — Simple</option>
             </select>
           </div>
 
@@ -1672,6 +1754,15 @@
       <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
         <span id="completed-report-footer-count" class="text-xs font-semibold text-slate-600">0 completed document(s) ready to export</span>
         <div class="flex items-center gap-2 flex-wrap">
+          <button
+            id="btn-admin-full-backup"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 transition cursor-pointer"
+            title="Download a full disaster-recovery JSON snapshot of ALL routing slips in the database"
+          >
+            <i data-lucide="hard-drive-download" class="w-3.5 h-3.5"></i>
+            <span>Full Backup (.json)</span>
+          </button>
           <button id="btn-export-completed-csv" type="button"
             class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition cursor-pointer">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
@@ -1682,6 +1773,76 @@
             <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
             <span>Export Excel (.xlsx)</span>
           </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN WHOLE-YEAR ANALYTICS MODAL ==================== -->
+  <div id="admin-yearly-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4" aria-modal="true" role="dialog">
+    <div id="admin-yearly-backdrop" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="bg-[#14532d] text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+            <i data-lucide="pie-chart" class="w-5 h-5 text-amber-300"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-base font-bold leading-tight">Yearly Routing Analytics</h2>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/15 text-emerald-100">Whole-Year Overview</span>
+              <span id="admin-chart-completion-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-slate-950">Completion Rate: 0%</span>
+            </div>
+            <p class="text-[11px] text-emerald-100/85 mt-0.5">Breakdown of all logged routing slips for the selected calendar year.</p>
+          </div>
+        </div>
+        <button id="btn-close-admin-yearly" type="button" class="p-1.5 rounded-xl hover:bg-white/15 text-white transition cursor-pointer shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2.5 shrink-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <label for="admin-chart-year" class="text-xs font-bold text-slate-600">Year:</label>
+          <select
+            id="admin-chart-year"
+            aria-label="Select Year"
+            class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 cursor-pointer"
+          ></select>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <label for="admin-chart-mode" class="text-xs font-bold text-slate-600">Breakdown:</label>
+          <select
+            id="admin-chart-mode"
+            aria-label="Chart Breakdown Mode"
+            class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 cursor-pointer"
+          >
+            <option value="STATUS">By Status</option>
+            <option value="UNIT">By Unit / Province</option>
+            <option value="MONTH">By Month (Jan–Dec)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 flex-1">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-5 flex flex-col items-center justify-center">
+            <div id="admin-pie-svg-wrap" class="relative w-56 h-56 flex items-center justify-center"></div>
+            <p id="admin-pie-hover-info" class="text-[11px] font-medium text-slate-500 mt-2 text-center min-h-[16px]">
+              Hover a slice or legend item to highlight details.
+            </p>
+          </div>
+          <div class="lg:col-span-7">
+            <div id="admin-pie-legend" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-100 pt-4">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Monthly Volume (Jan – Dec)</h3>
+            <span id="admin-yearly-months-total" class="text-[11px] font-semibold text-slate-500"></span>
+          </div>
+          <div id="admin-yearly-months-strip" class="grid grid-cols-6 sm:grid-cols-12 gap-1.5"></div>
         </div>
       </div>
     </div>
@@ -1701,6 +1862,7 @@
     const SUPABASE_PROFILES_TABLE = 'staff_profiles';
 
     const STORAGE_KEY = 'pca_r10_routing_docs_v3';
+    const PENDING_OPS_KEY = 'pca_r10_pending_ops_v1';
     const MY_UNIT_KEY = 'pca_r10_my_unit_station_v1';
     const DEFAULT_PUBLIC_SITE_URL = 'https://joashrautraut.github.io/PCAR10-RoutingSlip/';
 
@@ -1745,10 +1907,11 @@
     ];
 
     // ARTA Priority Windows (in hours)
+    const DEFAULT_ARTA_PRIORITY = 'ARTA_20D';
     const PRIORITY_CONFIG = {
-      REGULAR: { label: 'Regular (3-Day ARTA)', maxHours: 72, badgeClass: 'bg-slate-100 text-slate-700 border-slate-200' },
-      PRIORITY: { label: 'Priority / Payroll / DV (24h)', maxHours: 24, badgeClass: 'bg-amber-100 text-amber-800 border-amber-300' },
-      URGENT: { label: 'Urgent (4h)', maxHours: 4, badgeClass: 'bg-rose-100 text-rose-800 border-rose-300' },
+      ARTA_20D: { label: '20 Days (Highly Technical)', maxHours: 480, days: 20, badgeClass: 'bg-slate-100 text-slate-700 border-slate-200' },
+      ARTA_7D: { label: '7 Days (Complex)', maxHours: 168, days: 7, badgeClass: 'bg-amber-100 text-amber-800 border-amber-300' },
+      ARTA_3D: { label: '3 Days (Simple)', maxHours: 72, days: 3, badgeClass: 'bg-rose-100 text-rose-800 border-rose-300' },
     };
 
     const DEFAULT_LETTERHEAD_BG = 'Blue Cute Illustrative Baptism Invitation.png';
@@ -1776,6 +1939,12 @@
     let searchDebounceTimer = null;
     let completedSearchDebounceTimer = null;
     let adminCompletedArchiveDocs = null;
+    let adminChartYear = new Date().getFullYear();
+    let adminChartMode = 'STATUS';
+    let adminYearlyChartCache = new Map();
+    let pendingQueueIds = new Set();
+    let isFlushingPendingQueue = false;
+    let lastCloudSearchTerm = '';
     let activeTrackerDocId = null;
     let activePrintDocId = null;
     let printMode = 'single'; // 'single' | 'batch'
@@ -1883,7 +2052,203 @@
       try {
         if (window.localStorage) window.localStorage.setItem(key, value);
       } catch (err) {
-        // Ignore storage quota or sandbox restrictions
+        const isQuotaErr = err?.name === 'QuotaExceededError' || err?.code === 22;
+        if (isQuotaErr) {
+          try {
+            clearStaleStaffDocumentCaches(currentAuthUser?.staffId);
+            if (window.localStorage) window.localStorage.setItem(key, value);
+          } catch (retryErr) {
+            // Ignore persistent quota restrictions
+          }
+        }
+      }
+    }
+
+    function sanitizeDoc(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const rawId = raw.id !== undefined && raw.id !== null ? String(raw.id).trim() : '';
+      if (!rawId) return null;
+
+      const validStatuses = ['IN_PROGRESS', 'RETURNED', 'COMPLETED'];
+      const status = validStatuses.includes(raw.status) ? raw.status : 'IN_PROGRESS';
+
+      const parseValidIso = (val, fallbackIso) => {
+        if (val) {
+          const d = new Date(val);
+          if (!isNaN(d.getTime())) return d.toISOString();
+        }
+        return fallbackIso;
+      };
+      const nowIso = new Date().toISOString();
+      const createdAt = parseValidIso(raw.createdAt || raw.created_at, nowIso);
+      const updatedAt = parseValidIso(raw.updatedAt || raw.updated_at, createdAt);
+
+      const rawHistory = Array.isArray(raw.history) ? raw.history : [];
+      const history = rawHistory
+        .filter((h) => h && typeof h === 'object')
+        .map((h) => ({
+          ...h,
+          timestamp: parseValidIso(h.timestamp, updatedAt),
+          fromUnit: normalizeUnitId(h.fromUnit),
+          toUnit: normalizeUnitId(h.toUnit),
+          sender: h.sender !== undefined && h.sender !== null ? String(h.sender) : '',
+          recipient: h.recipient !== undefined && h.recipient !== null ? String(h.recipient) : '',
+          actionNo: Number(h.actionNo) || 1,
+          remarks: h.remarks !== undefined && h.remarks !== null ? String(h.remarks) : '',
+          isReturn: Boolean(h.isReturn),
+          returnReason: h.returnReason !== undefined && h.returnReason !== null ? String(h.returnReason) : '',
+        }));
+
+      const rawPriority = raw.priority || history[0]?.priority || DEFAULT_ARTA_PRIORITY;
+      const priority = PRIORITY_CONFIG[rawPriority] ? rawPriority : DEFAULT_ARTA_PRIORITY;
+
+      return {
+        id: rawId,
+        refNo: String(raw.refNo || raw.ref_no || '').trim(),
+        subject: String(raw.subject || '').trim() || '(Untitled Document)',
+        status,
+        currentUnit: normalizeUnitId(raw.currentUnit || raw.current_unit),
+        priority,
+        createdAt,
+        updatedAt,
+        history,
+        ...(raw._sanitizedPublicOnly ? { _sanitizedPublicOnly: true } : {}),
+      };
+    }
+
+    function getPendingQueueKey() {
+      if (isPublicTrackMode || !currentAuthUser?.staffId) return null;
+      return `${PENDING_OPS_KEY}:${currentAuthUser.staffId}`;
+    }
+
+    function loadPendingQueue() {
+      const key = getPendingQueueKey();
+      if (!key) {
+        pendingQueueIds.clear();
+        return [];
+      }
+      try {
+        const raw = safeStorageGet(key);
+        const parsed = raw ? JSON.parse(raw) : [];
+        const list = Array.isArray(parsed)
+          ? parsed
+              .filter((item) => item && item.id && item.doc)
+              .map((item) => ({
+                id: String(item.id),
+                doc: sanitizeDoc(item.doc),
+                queuedAt: item.queuedAt || new Date().toISOString(),
+              }))
+              .filter((item) => item.doc !== null)
+          : [];
+        pendingQueueIds = new Set(list.map((item) => item.id));
+        return list;
+      } catch (err) {
+        pendingQueueIds.clear();
+        return [];
+      }
+    }
+
+    function savePendingQueue(items) {
+      const key = getPendingQueueKey();
+      const capped = Array.isArray(items) ? items.slice(-100) : [];
+      pendingQueueIds = new Set(capped.map((item) => item.id));
+      if (key) {
+        if (capped.length === 0) {
+          safeStorageRemove(key);
+        } else {
+          safeStorageSet(key, JSON.stringify(capped));
+        }
+      }
+      renderPendingSyncBanner();
+    }
+
+    function enqueuePendingDocSave(doc) {
+      const clean = sanitizeDoc(doc);
+      if (!clean) return;
+      const queue = loadPendingQueue().filter((item) => item.id !== clean.id);
+      queue.push({
+        id: clean.id,
+        doc: clean,
+        queuedAt: new Date().toISOString(),
+      });
+      savePendingQueue(queue);
+    }
+
+    function removePendingDocSave(docId) {
+      if (!docId) return;
+      const queue = loadPendingQueue().filter((item) => item.id !== String(docId));
+      savePendingQueue(queue);
+    }
+
+    function renderPendingSyncBanner() {
+      const banner = document.getElementById('pending-sync-banner');
+      const summary = document.getElementById('pending-sync-summary');
+      if (!banner) return;
+      const count = pendingQueueIds.size;
+      if (count > 0 && !isPublicTrackMode && currentAuthUser?.staffId) {
+        banner.classList.remove('hidden');
+        if (summary) {
+          summary.textContent = `You have ${count} pending offline routing change${count === 1 ? '' : 's'} waiting to sync to Supabase.`;
+        }
+        safeRenderIcons();
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    async function flushPendingQueue(manual = false) {
+      if (isFlushingPendingQueue || isPublicTrackMode || !currentAuthUser?.staffId) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (manual) {
+          showToast('Still offline. Pending changes will upload automatically once internet returns.', 'warning');
+        }
+        return;
+      }
+
+      const initialQueue = loadPendingQueue();
+      if (initialQueue.length === 0) {
+        renderPendingSyncBanner();
+        return;
+      }
+
+      isFlushingPendingQueue = true;
+      const flushBtn = document.getElementById('btn-flush-pending-queue');
+      if (flushBtn) flushBtn.disabled = true;
+
+      let syncedCount = 0;
+      let stoppedOnNetwork = false;
+      try {
+        for (const item of initialQueue) {
+          const result = await saveDocToSupabase(item.doc, { silentError: true, skipOfflineQueue: true });
+          if (result?.ok) {
+            removePendingDocSave(item.id);
+            knownLatestTimestamps.set(item.doc.id, item.doc.updatedAt || item.doc.createdAt);
+            syncedCount += 1;
+          } else if (result?.isTransient) {
+            stoppedOnNetwork = true;
+            break;
+          } else {
+            // Permanent DB/permission/constraint rejection: drop from queue so later changes are not blocked
+            removePendingDocSave(item.id);
+            showToast(
+              `Could not sync queued slip ${item.doc.refNo || item.id}: ${result?.error || 'Rejected by database rules.'}`,
+              'warning'
+            );
+          }
+        }
+
+        if (syncedCount > 0) {
+          lastSyncedSignature = computeDocsSignature(documents);
+          saveDocumentsLocal();
+          renderDashboard();
+          showToast(`Synced ${syncedCount} offline routing change${syncedCount === 1 ? '' : 's'} to Supabase!`);
+        } else if (manual && stoppedOnNetwork) {
+          showToast('Could not reach Supabase yet. Your changes remain safely queued locally.', 'warning');
+        }
+      } finally {
+        isFlushingPendingQueue = false;
+        if (flushBtn) flushBtn.disabled = false;
+        renderPendingSyncBanner();
       }
     }
 
@@ -1964,9 +2329,18 @@
       lastSyncedSignature = '';
       lastSyncCompletedAt = 0;
       adminCompletedArchiveDocs = null;
+      adminChartYear = new Date().getFullYear();
+      adminChartMode = 'STATUS';
+      adminYearlyChartCache.clear();
+      pendingQueueIds.clear();
+      lastCloudSearchTerm = '';
       customBgDataUrl = null;
       currentAuthUser = null;
       documents = [];
+
+      document.getElementById('admin-yearly-modal')?.classList.add('hidden');
+      document.getElementById('pending-sync-banner')?.classList.add('hidden');
+      document.getElementById('crash-recovery-banner')?.classList.add('hidden');
 
       if (realtimeSyncTimeoutId) {
         clearTimeout(realtimeSyncTimeoutId);
@@ -2104,26 +2478,18 @@
       if (Array.isArray(doc.history) && doc.history[0] && doc.history[0].priority && PRIORITY_CONFIG[doc.history[0].priority]) {
         return doc.history[0].priority;
       }
-      return 'REGULAR';
+      return DEFAULT_ARTA_PRIORITY;
     }
 
     function getDocArtaStatus(doc) {
       const priorityKey = getDocPriority(doc);
-      const cfg = PRIORITY_CONFIG[priorityKey] || PRIORITY_CONFIG.REGULAR;
+      const cfg = PRIORITY_CONFIG[priorityKey] || PRIORITY_CONFIG[DEFAULT_ARTA_PRIORITY];
       const startTime = new Date(doc.updatedAt || doc.createdAt || Date.now()).getTime();
       const endTime = doc.status === 'COMPLETED' ? new Date(doc.updatedAt || Date.now()).getTime() : Date.now();
       const elapsedMs = Math.max(0, endTime - startTime);
       const elapsedHours = elapsedMs / (1000 * 60 * 60);
       const isOverdue = doc.status !== 'COMPLETED' && elapsedHours > cfg.maxHours;
-
-      let overdueLabel = 'Lagpas Deadline na!';
-      if (priorityKey === 'REGULAR' && elapsedHours > 72) {
-        overdueLabel = 'Lagpas 3 Days na!';
-      } else if (priorityKey === 'PRIORITY' && elapsedHours > 24) {
-        overdueLabel = 'Lagpas 24 Hours na!';
-      } else if (priorityKey === 'URGENT' && elapsedHours > 4) {
-        overdueLabel = 'Lagpas 4 Hours na!';
-      }
+      const overdueLabel = isOverdue ? `Lagpas ${cfg.days} Days na!` : 'Lagpas Deadline na!';
 
       return {
         priorityKey,
@@ -2352,22 +2718,18 @@
     }
 
     function mapRowToDoc(row) {
-      const history = Array.isArray(row.history) ? row.history : [];
-      const firstPriority = history[0]?.priority || 'REGULAR';
+      const sanitized = sanitizeDoc(row);
+      if (sanitized) return sanitized;
       return {
-        id: row.id,
-        refNo: row.ref_no,
-        subject: row.subject,
-        status: row.status || 'IN_PROGRESS',
-        currentUnit: normalizeUnitId(row.current_unit),
-        priority: PRIORITY_CONFIG[firstPriority] ? firstPriority : 'REGULAR',
-        createdAt: row.created_at || new Date().toISOString(),
-        updatedAt: row.updated_at || row.created_at || new Date().toISOString(),
-        history: history.map((h) => ({
-          ...h,
-          fromUnit: normalizeUnitId(h.fromUnit),
-          toUnit: normalizeUnitId(h.toUnit),
-        })),
+        id: String(row?.id || ''),
+        refNo: String(row?.ref_no || ''),
+        subject: String(row?.subject || ''),
+        status: row?.status || 'IN_PROGRESS',
+        currentUnit: normalizeUnitId(row?.current_unit),
+        priority: DEFAULT_ARTA_PRIORITY,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        history: [],
       };
     }
 
@@ -2395,10 +2757,7 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.unitId === currentAuthUser.unitId && Array.isArray(parsed.documents)) {
-            documents = parsed.documents.map((d) => ({
-              ...d,
-              currentUnit: normalizeUnitId(d.currentUnit),
-            }));
+            documents = parsed.documents.map(sanitizeDoc).filter(Boolean);
           }
         }
       } catch (err) {
@@ -2486,9 +2845,34 @@
         updateCloudStatusUI(true);
         const isFirstSync = knownLatestTimestamps.size === 0;
         const freshDocs = rawRows.map(mapRowToDoc);
+
+        // Merge any pending offline edits on top so unsent local work is never overwritten by sync
+        const queuedOps = loadPendingQueue();
+        if (queuedOps.length > 0) {
+          queuedOps.forEach((item) => {
+            const idx = freshDocs.findIndex((d) => d.id === item.id);
+            if (idx >= 0) {
+              const queuedTs = new Date(item.doc.updatedAt || item.doc.createdAt).getTime();
+              const remoteTs = new Date(freshDocs[idx].updatedAt || freshDocs[idx].createdAt).getTime();
+              if (queuedTs >= remoteTs) {
+                freshDocs[idx] = item.doc;
+              }
+            } else {
+              freshDocs.unshift(item.doc);
+            }
+          });
+          freshDocs.sort(
+            (a, b) =>
+              new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
+          );
+        }
+
         const newSig = computeDocsSignature(freshDocs);
 
         if (!isFirstSync && silent && newSig === lastSyncedSignature && documents.length === freshDocs.length) {
+          if (pendingQueueIds.size > 0 && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+            void flushPendingQueue(false);
+          }
           return true;
         }
 
@@ -2496,6 +2880,7 @@
         checkIncomingDocumentsForStation(freshDocs, isFirstSync);
         documents = freshDocs;
         adminCompletedArchiveDocs = null;
+        adminYearlyChartCache.clear();
         saveDocumentsLocal();
 
         renderDashboard();
@@ -2506,6 +2891,9 @@
           } else {
             closeTrackerModal();
           }
+        }
+        if (pendingQueueIds.size > 0 && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+          void flushPendingQueue(false);
         }
         return true;
       } catch (err) {
@@ -2560,14 +2948,24 @@
     }
 
     async function saveDocToSupabase(doc, options = {}) {
-      const { silentError = false } = options;
+      const { silentError = false, skipOfflineQueue = false } = options;
       const client = initSupabaseClient();
       if (!client) {
         updateCloudStatusUI(false);
+        if (!skipOfflineQueue && currentAuthUser?.staffId && !isPublicTrackMode) {
+          enqueuePendingDocSave(doc);
+          if (!silentError) {
+            showToast(
+              'Offline / weak connection — saved locally to Pending Sync queue. Will auto-upload when online.',
+              'warning'
+            );
+          }
+          return { ok: true, queuedOffline: true };
+        }
         if (!silentError) {
           showToast('Cloud save failed: Supabase is unavailable. This change was not saved.', 'warning');
         }
-        return { ok: false, error: 'Supabase is unavailable.' };
+        return { ok: false, error: 'Supabase is unavailable.', isTransient: true };
       }
       const rowPayload = mapDocToRow(doc);
       let lastErr = null;
@@ -2582,6 +2980,9 @@
           if (error) throw error;
           updateCloudStatusUI(true);
           lastSyncCompletedAt = Date.now();
+          if (!skipOfflineQueue && pendingQueueIds.has(doc.id)) {
+            removePendingDocSave(doc.id);
+          }
           return { ok: true };
         } catch (err) {
           lastErr = err;
@@ -2595,11 +2996,22 @@
         }
       }
       updateCloudStatusUI(false);
+      const isTransient = isTransientNetworkError(lastErr) || (typeof navigator !== 'undefined' && navigator.onLine === false);
+      if (!skipOfflineQueue && currentAuthUser?.staffId && !isPublicTrackMode && isTransient) {
+        enqueuePendingDocSave(doc);
+        if (!silentError) {
+          showToast(
+            'Offline / weak connection — saved locally to Pending Sync queue. Will auto-upload when online.',
+            'warning'
+          );
+        }
+        return { ok: true, queuedOffline: true };
+      }
       const errMsg = lastErr?.message || 'Network error while saving.';
       if (!silentError) {
         showToast(`Cloud save failed: ${errMsg}. This change was not saved.`, 'warning');
       }
-      return { ok: false, error: errMsg };
+      return { ok: false, error: errMsg, isTransient };
     }
 
     async function deleteDocFromSupabase(docId) {
@@ -2723,6 +3135,9 @@
       }
 
       const incomingDoc = mapRowToDoc(row);
+      if (pendingQueueIds.has(incomingDoc.id)) {
+        return;
+      }
       const existingIdx = documents.findIndex((d) => d.id === incomingDoc.id);
 
       if (!canCurrentUserViewDocument(incomingDoc)) {
@@ -2756,6 +3171,7 @@
       if (incomingDoc.status === 'COMPLETED' || adminCompletedArchiveDocs?.some((d) => d.id === incomingDoc.id)) {
         adminCompletedArchiveDocs = null;
       }
+      adminYearlyChartCache.clear();
 
       lastSyncedSignature = computeDocsSignature(documents);
       lastSyncCompletedAt = Date.now();
@@ -2857,6 +3273,7 @@
         updateCloudStatusUI(true);
         if (!isRealtimeSubscribed) setupRealtimeChannel();
         void syncFromSupabase(true);
+        void flushPendingQueue(false);
         showToast('Internet connection restored — synced latest routing slips.');
       };
       window.addEventListener('online', autoSyncOnlineHandler);
@@ -3184,11 +3601,15 @@
     }
 
     function getFilteredDocuments() {
+      const isAdmin = isCurrentUserAdmin();
       return getVisibleDocuments().filter((doc) => {
+        if (isAdmin && doc.status === 'COMPLETED') {
+          return false;
+        }
         const normalizedCurr = normalizeUnitId(doc.currentUnit);
         const arta = getDocArtaStatus(doc);
 
-        if (!isCurrentUserAdmin()) {
+        if (!isAdmin) {
           if (selectedStaffScope === 'INBOX' && !isDocumentAtCurrentUserUnit(doc)) {
             return false;
           }
@@ -3438,7 +3859,10 @@
                     : `<span class="text-[10px] text-emerald-700 font-medium">Within ARTA Window</span>`
                 }
               </td>
-              <td class="py-3.5 px-4 whitespace-nowrap">${getStatusBadgeHtml(doc.status)}</td>
+              <td class="py-3.5 px-4 whitespace-nowrap">
+                ${getStatusBadgeHtml(doc.status)}
+                ${pendingQueueIds.has(doc.id) ? `<div class="mt-1"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">Pending Sync</span></div>` : ''}
+              </td>
               <td class="py-3.5 px-4 text-xs text-slate-600 max-w-[180px] truncate">${escapeHtml(lastAction)}</td>
               <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-500">${escapeHtml(formatDisplayDateTime(doc.updatedAt))}</td>
               <td class="py-3.5 px-5 whitespace-nowrap text-right">
@@ -3468,6 +3892,7 @@
                 <span class="font-mono text-xs font-bold text-[#14532d] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">${escapeHtml(doc.refNo)}</span>
                 <div class="flex items-center gap-1.5 flex-wrap">
                   ${mobileScopeBadge}
+                  ${pendingQueueIds.has(doc.id) ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">Pending Sync</span>` : ''}
                   ${getStatusBadgeHtml(doc.status)}
                 </div>
               </div>
@@ -3515,10 +3940,453 @@
       safeRenderIcons();
     }
 
+    function showCrashRecoveryBanner(message = '') {
+      const banner = document.getElementById('crash-recovery-banner');
+      const msgEl = document.getElementById('crash-recovery-msg');
+      if (msgEl && message) msgEl.textContent = message;
+      banner?.classList.remove('hidden');
+      safeRenderIcons();
+    }
+
+    async function runCloudArchiveSearch(rawTerm, manual = false) {
+      const term = String(rawTerm || '').trim();
+      if (term.length < 2) {
+        if (manual) {
+          showToast('Enter at least 2 characters (Ref No. or Subject) to search the cloud archive.', 'warning');
+        }
+        return;
+      }
+      if (!isCurrentUserAdmin() && !currentAuthUser?.unitId) return;
+      const client = initSupabaseClient();
+      if (!client) {
+        if (manual) showToast('Supabase is unavailable right now.', 'warning');
+        return;
+      }
+
+      const safe = term.replace(/[,()%]/g, '').trim();
+      if (safe.length < 2) {
+        if (manual) showToast('Please enter a valid Ref No. or Subject keyword.', 'warning');
+        return;
+      }
+
+      lastCloudSearchTerm = term.toLowerCase();
+      const cloudBtn = document.getElementById('btn-cloud-search');
+      if (manual && cloudBtn) cloudBtn.disabled = true;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      try {
+        const { data, error } = await client
+          .from(SUPABASE_TABLE)
+          .select('*')
+          .or(`ref_no.ilike.%${safe}%,subject.ilike.%${safe}%`)
+          .order('updated_at', { ascending: false })
+          .limit(50)
+          .abortSignal(controller.signal);
+
+        if (error) throw error;
+        const rows = Array.isArray(data) ? data.map(mapRowToDoc) : [];
+        let added = 0;
+        rows.forEach((doc) => {
+          const existingIdx = documents.findIndex((d) => d.id === doc.id);
+          if (existingIdx >= 0) {
+            if (!pendingQueueIds.has(doc.id)) documents[existingIdx] = doc;
+          } else {
+            documents.push(doc);
+            added += 1;
+          }
+        });
+        if (rows.length > 0) {
+          documents.sort(
+            (a, b) =>
+              new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
+          );
+          lastSyncedSignature = computeDocsSignature(documents);
+          dashboardVisibleLimit = Math.max(dashboardVisibleLimit, DASHBOARD_PAGE_SIZE);
+          renderDashboard();
+        }
+        if (manual) {
+          const isAdmin = isCurrentUserAdmin();
+          const completedMatches = rows.filter((d) => d.status === 'COMPLETED').length;
+          const activeMatches = rows.length - completedMatches;
+          if (isAdmin && rows.length > 0 && activeMatches === 0) {
+            showToast(
+              `Found ${completedMatches} completed slip${completedMatches === 1 ? '' : 's'} — check Completed Reports to view or export them.`
+            );
+          } else {
+            showToast(
+              rows.length > 0
+                ? `Found ${rows.length} matching routing slip${rows.length === 1 ? '' : 's'} in cloud archive${added > 0 ? ` (${added} loaded)` : ''}.`
+                : `No older slips matched "${term}" in cloud archive.`,
+              rows.length > 0 ? 'success' : 'warning'
+            );
+          }
+        }
+      } catch (err) {
+        if (manual) {
+          showToast(`Cloud search failed: ${err?.message || 'Check your connection.'}`, 'warning');
+        }
+      } finally {
+        clearTimeout(timeoutId);
+        if (manual && cloudBtn) cloudBtn.disabled = false;
+      }
+    }
+
+    async function ensureAdminYearlyDocsLoaded(year) {
+      const targetYear = Number(year);
+      if (
+        !isCurrentUserAdmin() ||
+        loadAllDocumentsMode ||
+        !hasMoreServerDocs ||
+        !Number.isFinite(targetYear) ||
+        adminYearlyChartCache.has(targetYear)
+      ) {
+        return;
+      }
+      const client = initSupabaseClient();
+      if (!client) return;
+      try {
+        const startIso = `${targetYear}-01-01T00:00:00.000Z`;
+        const endIso = `${targetYear + 1}-01-01T00:00:00.000Z`;
+        const yearDocs = [];
+        const pageSize = 1000;
+        let from = 0;
+        while (true) {
+          const { data, error } = await client
+            .from(SUPABASE_TABLE)
+            .select('id, ref_no, status, current_unit, created_at, updated_at, history')
+            .gte('created_at', startIso)
+            .lt('created_at', endIso)
+            .order('created_at', { ascending: false })
+            .range(from, from + pageSize - 1);
+          if (error) throw error;
+          const rows = Array.isArray(data) ? data : [];
+          rows.forEach((row) => {
+            yearDocs.push(mapRowToDoc(row));
+          });
+          if (rows.length < pageSize) break;
+          from += pageSize;
+        }
+        adminYearlyChartCache.set(targetYear, yearDocs);
+        if (isCurrentUserAdmin() && Number(adminChartYear) === targetYear) {
+          renderAdminYearlyChart();
+        }
+      } catch (err) {
+        console.warn('Could not load yearly analytics docs:', err);
+      }
+    }
+
+    function getAdminYearlyDocs(year) {
+      const targetYear = Number(year);
+      if (adminYearlyChartCache.has(targetYear)) {
+        return adminYearlyChartCache.get(targetYear);
+      }
+      return documents.filter((doc) => {
+        const d = new Date(doc.createdAt || doc.updatedAt);
+        return !isNaN(d.getTime()) && d.getFullYear() === targetYear;
+      });
+    }
+
+    function polarToCartesian(cx, cy, r, angleDeg) {
+      const rad = ((angleDeg - 90) * Math.PI) / 180;
+      return {
+        x: cx + r * Math.cos(rad),
+        y: cy + r * Math.sin(rad),
+      };
+    }
+
+    function buildDonutSlicePath(cx, cy, rOuter, rInner, startAngle, endAngle) {
+      const outerStart = polarToCartesian(cx, cy, rOuter, startAngle);
+      const outerEnd = polarToCartesian(cx, cy, rOuter, endAngle);
+      const innerStart = polarToCartesian(cx, cy, rInner, endAngle);
+      const innerEnd = polarToCartesian(cx, cy, rInner, startAngle);
+      const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+      return [
+        `M ${outerStart.x.toFixed(2)} ${outerStart.y.toFixed(2)}`,
+        `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${outerEnd.x.toFixed(2)} ${outerEnd.y.toFixed(2)}`,
+        `L ${innerStart.x.toFixed(2)} ${innerStart.y.toFixed(2)}`,
+        `A ${rInner} ${rInner} 0 ${largeArc} 0 ${innerEnd.x.toFixed(2)} ${innerEnd.y.toFixed(2)}`,
+        'Z',
+      ].join(' ');
+    }
+
+    function buildSvgDonutChart(slices, total, yearLabel) {
+      const cx = 110;
+      const cy = 110;
+      const rOuter = 96;
+      const rInner = 58;
+      const visibleSlices = slices.filter((s) => s.count > 0);
+
+      let pathsHtml = '';
+      if (total === 0 || visibleSlices.length === 0) {
+        const ringPath = [
+          buildDonutSlicePath(cx, cy, rOuter, rInner, 0, 180),
+          buildDonutSlicePath(cx, cy, rOuter, rInner, 180, 360),
+        ].join(' ');
+        pathsHtml = `<path d="${ringPath}" fill="#e2e8f0" />`;
+      } else if (visibleSlices.length === 1) {
+        const s = visibleSlices[0];
+        const idx = slices.indexOf(s);
+        const midR = (rOuter + rInner) / 2;
+        const strokeW = rOuter - rInner;
+        pathsHtml = `
+          <circle
+            cx="${cx}"
+            cy="${cy}"
+            r="${midR}"
+            fill="none"
+            stroke="${escapeHtml(s.color)}"
+            stroke-width="${strokeW}"
+            data-slice-idx="${idx}"
+            class="transition-opacity duration-150 cursor-pointer"
+          >
+            <title>${escapeHtml(s.label)}: ${s.count} (100%)</title>
+          </circle>
+        `;
+      } else {
+        let currentAngle = 0;
+        pathsHtml = visibleSlices
+          .map((s) => {
+            const idx = slices.indexOf(s);
+            const angleSpan = (s.count / total) * 360;
+            const endAngle = currentAngle + angleSpan;
+            const dAttr = buildDonutSlicePath(cx, cy, rOuter, rInner, currentAngle, endAngle);
+            const pct = ((s.count / total) * 100).toFixed(1);
+            currentAngle = endAngle;
+            return `
+              <path
+                d="${dAttr}"
+                fill="${escapeHtml(s.color)}"
+                stroke="#ffffff"
+                stroke-width="2"
+                data-slice-idx="${idx}"
+                class="transition-opacity duration-150 cursor-pointer"
+              >
+                <title>${escapeHtml(s.label)}: ${s.count} (${pct}%)</title>
+              </path>
+            `;
+          })
+          .join('');
+      }
+
+      return `
+        <svg viewBox="0 0 220 220" class="w-56 h-56 select-none" role="img" aria-label="Yearly Routing Analytics Chart">
+          ${pathsHtml}
+          <text x="${cx}" y="${cy - 4}" text-anchor="middle" class="fill-slate-900 font-extrabold" style="font-size: 26px;">${total}</text>
+          <text x="${cx}" y="${cy + 16}" text-anchor="middle" class="fill-slate-500 font-semibold" style="font-size: 11px;">Slips (${escapeHtml(yearLabel)})</text>
+        </svg>
+      `;
+    }
+
+    function renderAdminYearlyChart() {
+      const modal = document.getElementById('admin-yearly-modal');
+      if (!modal || modal.classList.contains('hidden') || !isCurrentUserAdmin() || isPublicTrackMode || isFocusedQrScanMode) {
+        return;
+      }
+
+      const yearSel = document.getElementById('admin-chart-year');
+      const modeSel = document.getElementById('admin-chart-mode');
+      const yearsSet = new Set([new Date().getFullYear(), Number(adminChartYear)]);
+      documents.forEach((doc) => {
+        const d = new Date(doc.createdAt || doc.updatedAt);
+        if (!isNaN(d.getTime())) yearsSet.add(d.getFullYear());
+      });
+      const sortedYears = Array.from(yearsSet).sort((a, b) => b - a);
+      if (yearSel) {
+        yearSel.innerHTML = sortedYears
+          .map((y) => `<option value="${y}">${y}</option>`)
+          .join('');
+        yearSel.value = String(adminChartYear);
+      }
+      if (modeSel) {
+        modeSel.value = adminChartMode;
+      }
+
+      const yearDocs = getAdminYearlyDocs(adminChartYear);
+      const total = yearDocs.length;
+      const completedCount = yearDocs.filter((d) => d.status === 'COMPLETED').length;
+      const completionPct = total > 0 ? Math.round((completedCount / total) * 100) : 0;
+
+      const completionPill = document.getElementById('admin-chart-completion-pill');
+      if (completionPill) {
+        completionPill.textContent = `Completion Rate: ${completionPct}% (${completedCount}/${total})`;
+      }
+
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const palette = ['#14532d', '#0d9488', '#0284c7', '#4f46e5', '#d97706', '#9333ea', '#e11d48', '#475569', '#64748b'];
+      let slices = [];
+
+      if (adminChartMode === 'UNIT') {
+        const counts = new Map();
+        yearDocs.forEach((doc) => {
+          const uName = getUnitInfo(doc.currentUnit).name;
+          counts.set(uName, (counts.get(uName) || 0) + 1);
+        });
+        const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+        const top = sorted.slice(0, 8);
+        const rest = sorted.slice(8);
+        top.forEach(([label, count], idx) => {
+          slices.push({ label, count, color: palette[idx % palette.length] });
+        });
+        if (rest.length > 0) {
+          const otherSum = rest.reduce((acc, item) => acc + item[1], 0);
+          slices.push({ label: 'Other Units', count: otherSum, color: '#64748b' });
+        }
+      } else if (adminChartMode === 'MONTH') {
+        const monthCounts = new Array(12).fill(0);
+        yearDocs.forEach((doc) => {
+          const d = new Date(doc.createdAt || doc.updatedAt);
+          if (!isNaN(d.getTime())) monthCounts[d.getMonth()] += 1;
+        });
+        monthCounts.forEach((count, mIdx) => {
+          if (count > 0) {
+            slices.push({
+              label: `${monthNames[mIdx]} ${adminChartYear}`,
+              count,
+              color: palette[mIdx % palette.length],
+            });
+          }
+        });
+      } else {
+        let overdueCount = 0;
+        let activeOnTimeCount = 0;
+        let returnedCount = 0;
+        yearDocs.forEach((doc) => {
+          if (doc.status === 'COMPLETED') return;
+          if (doc.status === 'RETURNED') {
+            returnedCount += 1;
+          } else if (getDocArtaStatus(doc).isOverdue) {
+            overdueCount += 1;
+          } else {
+            activeOnTimeCount += 1;
+          }
+        });
+        slices = [
+          { label: 'Completed / Filed', count: completedCount, color: '#14532d' },
+          { label: 'In Progress (On-Time)', count: activeOnTimeCount, color: '#10b981' },
+          { label: 'ARTA Overdue', count: overdueCount, color: '#f59e0b' },
+          { label: 'Returned (May Mali)', count: returnedCount, color: '#e11d48' },
+        ];
+      }
+
+      const svgWrap = document.getElementById('admin-pie-svg-wrap');
+      const legendEl = document.getElementById('admin-pie-legend');
+      const hoverInfoEl = document.getElementById('admin-pie-hover-info');
+
+      if (svgWrap) {
+        svgWrap.innerHTML = buildSvgDonutChart(slices, total, String(adminChartYear));
+      }
+
+      if (legendEl) {
+        if (total === 0) {
+          legendEl.innerHTML = `<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">No routing slips logged yet for ${adminChartYear}.</div>`;
+        } else {
+          legendEl.innerHTML = slices
+            .map((s, idx) => {
+              const pctNum = total > 0 ? (s.count / total) * 100 : 0;
+              const pctLabel = pctNum.toFixed(1);
+              return `
+                <div data-legend-idx="${idx}" class="p-2.5 rounded-xl border border-slate-100 hover:border-slate-300 hover:bg-slate-50/80 transition cursor-pointer">
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${escapeHtml(s.color)};"></span>
+                      <span class="font-bold text-slate-800 truncate">${escapeHtml(s.label)}</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="font-extrabold text-slate-900">${s.count}</span>
+                      <span class="text-[11px] font-semibold text-slate-500 w-12 text-right">${pctLabel}%</span>
+                    </div>
+                  </div>
+                  <div class="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-300" style="width: ${pctNum.toFixed(1)}%; background-color: ${escapeHtml(s.color)};"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+        }
+      }
+
+      // Hover highlighting between SVG slices and legend rows
+      const setHighlight = (activeIdx) => {
+        if (svgWrap) {
+          svgWrap.querySelectorAll('[data-slice-idx]').forEach((el) => {
+            const idx = Number(el.getAttribute('data-slice-idx'));
+            el.style.opacity = activeIdx === null || idx === activeIdx ? '1' : '0.32';
+          });
+        }
+        if (legendEl) {
+          legendEl.querySelectorAll('[data-legend-idx]').forEach((el) => {
+            const idx = Number(el.getAttribute('data-legend-idx'));
+            el.style.opacity = activeIdx === null || idx === activeIdx ? '1' : '0.5';
+          });
+        }
+        if (hoverInfoEl) {
+          if (activeIdx !== null && slices[activeIdx] && total > 0) {
+            const s = slices[activeIdx];
+            hoverInfoEl.textContent = `${s.label}: ${s.count} slip${s.count === 1 ? '' : 's'} (${((s.count / total) * 100).toFixed(1)}%)`;
+          } else {
+            hoverInfoEl.textContent = 'Hover a slice or legend item to highlight details.';
+          }
+        }
+      };
+
+      svgWrap?.querySelectorAll('[data-slice-idx]').forEach((el) => {
+        const idx = Number(el.getAttribute('data-slice-idx'));
+        el.addEventListener('mouseenter', () => setHighlight(idx));
+        el.addEventListener('mouseleave', () => setHighlight(null));
+      });
+      legendEl?.querySelectorAll('[data-legend-idx]').forEach((el) => {
+        const idx = Number(el.getAttribute('data-legend-idx'));
+        el.addEventListener('mouseenter', () => setHighlight(idx));
+        el.addEventListener('mouseleave', () => setHighlight(null));
+      });
+
+      // 12-Month Summary Strip (Jan - Dec)
+      const stripEl = document.getElementById('admin-yearly-months-strip');
+      const monthsTotalEl = document.getElementById('admin-yearly-months-total');
+      if (monthsTotalEl) {
+        monthsTotalEl.textContent = `${total} total in ${adminChartYear}`;
+      }
+      if (stripEl) {
+        const monthTotals = new Array(12).fill(0);
+        yearDocs.forEach((doc) => {
+          const d = new Date(doc.createdAt || doc.updatedAt);
+          if (!isNaN(d.getTime())) monthTotals[d.getMonth()] += 1;
+        });
+        const maxMonth = Math.max(1, ...monthTotals);
+        stripEl.innerHTML = monthNames
+          .map((mName, idx) => {
+            const count = monthTotals[idx];
+            const barPct = count > 0 ? Math.max(14, Math.round((count / maxMonth) * 100)) : 4;
+            return `
+              <div class="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-slate-50 border border-slate-100" title="${mName} ${adminChartYear}: ${count} slip(s)">
+                <span class="text-[11px] font-extrabold ${count > 0 ? 'text-[#14532d]' : 'text-slate-400'}">${count}</span>
+                <div class="w-full h-8 flex items-end justify-center">
+                  <div class="w-3 rounded-t ${count > 0 ? 'bg-[#14532d]' : 'bg-slate-200'}" style="height: ${barPct}%;"></div>
+                </div>
+                <span class="text-[10px] font-semibold text-slate-500">${mName}</span>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      if (hasMoreServerDocs && !loadAllDocumentsMode && !adminYearlyChartCache.has(Number(adminChartYear))) {
+        void ensureAdminYearlyDocsLoaded(adminChartYear);
+      }
+    }
+
     function renderDashboard() {
-      renderKPIs();
-      renderUnitFilterPills();
-      renderDocumentList();
+      try {
+        renderKPIs();
+        renderAdminYearlyChart();
+        renderUnitFilterPills();
+        renderDocumentList();
+      } catch (err) {
+        console.error('Dashboard render error:', err);
+        showCrashRecoveryBanner('A display error occurred while rendering the dashboard. Your cloud records are safe.');
+      }
     }
 
     // =========================================================================
@@ -4480,16 +5348,16 @@
           unit: unitName,
           count: 0,
           totalHours: 0,
-          regular: 0,
-          priority: 0,
-          urgent: 0,
+          days20: 0,
+          days7: 0,
+          days3: 0,
         };
         const tier = getDocPriority(doc);
         entry.count += 1;
         entry.totalHours += getCompletedTurnaroundMs(doc) / (1000 * 60 * 60);
-        if (tier === 'URGENT') entry.urgent += 1;
-        else if (tier === 'PRIORITY') entry.priority += 1;
-        else entry.regular += 1;
+        if (tier === 'ARTA_3D') entry.days3 += 1;
+        else if (tier === 'ARTA_7D') entry.days7 += 1;
+        else entry.days20 += 1;
         summaryMap.set(unitName, entry);
       });
 
@@ -4499,9 +5367,9 @@
           'Unit / Province': s.unit,
           'Total Completed': s.count,
           'Avg Turnaround (Hours)': Number((s.totalHours / s.count).toFixed(2)),
-          Regular: s.regular,
-          Priority: s.priority,
-          Urgent: s.urgent,
+          '20 Days': s.days20,
+          '7 Days': s.days7,
+          '3 Days': s.days3,
         }));
       const wsSummary = window.XLSX.utils.json_to_sheet(summaryRows);
       wsSummary['!cols'] = [
@@ -4516,6 +5384,64 @@
 
       window.XLSX.writeFile(wb, `PCA-R10-Completed-Documents-${getCurrentDateInput()}.xlsx`);
       showToast(`Exported ${list.length} completed document(s) to Excel (.xlsx)!`);
+    }
+
+    async function exportAdminFullBackupJson() {
+      if (!isCurrentUserAdmin()) {
+        showToast('Only the System Admin can download a full database backup.', 'warning');
+        return;
+      }
+      const client = initSupabaseClient();
+      if (!client) {
+        showToast('Supabase is unavailable right now.', 'warning');
+        return;
+      }
+
+      const backupBtn = document.getElementById('btn-admin-full-backup');
+      if (backupBtn) backupBtn.disabled = true;
+      showToast('Preparing full database backup...');
+
+      try {
+        const allDocs = [];
+        const pageSize = 1000;
+        let from = 0;
+        while (true) {
+          const { data, error } = await client
+            .from(SUPABASE_TABLE)
+            .select('*')
+            .order('updated_at', { ascending: false })
+            .range(from, from + pageSize - 1);
+          if (error) throw error;
+          const rows = Array.isArray(data) ? data : [];
+          rows.forEach((row) => {
+            allDocs.push(mapRowToDoc(row));
+          });
+          if (rows.length < pageSize) break;
+          from += pageSize;
+        }
+
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          exportedBy: currentAuthUser?.fullName || 'System Admin',
+          system: 'PCA Region X Digital Routing Slip System',
+          totalDocuments: allDocs.length,
+          documents: allDocs,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `PCA-R10-Full-Backup-${getCurrentDateInput()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Full backup downloaded (${allDocs.length} routing slips).`);
+      } catch (err) {
+        showToast(`Full backup failed: ${err?.message || 'Unknown error'}`, 'warning');
+      } finally {
+        if (backupBtn) backupBtn.disabled = false;
+      }
     }
 
     function renderAdminCompletedReport() {
@@ -4634,7 +5560,29 @@
         }
       });
 
-      // Search & Status Filter (debounced search)
+      // Crash Recovery & Pending Offline Queue Controls
+      document.getElementById('btn-safe-reload')?.addEventListener('click', () => {
+        window.location.reload();
+      });
+      document.getElementById('btn-reset-cache-reload')?.addEventListener('click', () => {
+        try {
+          if (window.localStorage) {
+            const prefix = `${STORAGE_KEY}:`;
+            for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
+              const k = window.localStorage.key(i);
+              if (k && k.startsWith(prefix)) window.localStorage.removeItem(k);
+            }
+          }
+        } catch (err) {
+          // Ignore storage cleanup restrictions
+        }
+        window.location.reload();
+      });
+      document.getElementById('btn-flush-pending-queue')?.addEventListener('click', () => {
+        void flushPendingQueue(true);
+      });
+
+      // Search & Status Filter (debounced search + automatic cloud search fallback)
       document.getElementById('search-input')?.addEventListener('input', (e) => {
         const val = e.target.value;
         if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
@@ -4642,10 +5590,29 @@
           searchQuery = val;
           dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
           renderDocumentList();
+          const trimmed = searchQuery.trim();
+          if (
+            trimmed.length >= 3 &&
+            getFilteredDocuments().length === 0 &&
+            hasMoreServerDocs &&
+            !loadAllDocumentsMode &&
+            trimmed.toLowerCase() !== lastCloudSearchTerm
+          ) {
+            void runCloudArchiveSearch(trimmed, false);
+          }
         }, 180);
+      });
+      document.getElementById('btn-cloud-search')?.addEventListener('click', () => {
+        void runCloudArchiveSearch(document.getElementById('search-input')?.value || '', true);
       });
 
       document.getElementById('status-filter')?.addEventListener('change', (e) => {
+        if (isCurrentUserAdmin() && e.target.value === 'COMPLETED') {
+          selectedStatusFilter = 'ALL';
+          e.target.value = 'ALL';
+          openAdminCompletedModal();
+          return;
+        }
         selectedStatusFilter = e.target.value;
         dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
         renderDocumentList();
@@ -4711,6 +5678,32 @@
       const closeAdminCompletedModal = () => completedModal?.classList.add('hidden');
 
       document.getElementById('btn-admin-completed-reports')?.addEventListener('click', openAdminCompletedModal);
+
+      const yearlyModal = document.getElementById('admin-yearly-modal');
+      const openAdminYearlyModal = () => {
+        if (!isCurrentUserAdmin()) {
+          showToast('Only the System Admin can view Yearly Analytics.', 'warning');
+          return;
+        }
+        yearlyModal?.classList.remove('hidden');
+        renderAdminYearlyChart();
+        void ensureAdminYearlyDocsLoaded(adminChartYear);
+        safeRenderIcons();
+      };
+      const closeAdminYearlyModal = () => yearlyModal?.classList.add('hidden');
+
+      document.getElementById('btn-admin-yearly-analytics')?.addEventListener('click', openAdminYearlyModal);
+      document.getElementById('btn-close-admin-yearly')?.addEventListener('click', closeAdminYearlyModal);
+      document.getElementById('admin-yearly-backdrop')?.addEventListener('click', closeAdminYearlyModal);
+      document.getElementById('admin-chart-year')?.addEventListener('change', (e) => {
+        adminChartYear = Number(e.target.value) || new Date().getFullYear();
+        renderAdminYearlyChart();
+        void ensureAdminYearlyDocsLoaded(adminChartYear);
+      });
+      document.getElementById('admin-chart-mode')?.addEventListener('change', (e) => {
+        adminChartMode = e.target.value || 'STATUS';
+        renderAdminYearlyChart();
+      });
       document.getElementById('kpi-card-completed')?.addEventListener('click', () => {
         if (isCurrentUserAdmin()) {
           openAdminCompletedModal();
@@ -4744,6 +5737,7 @@
         if (t) t.value = '';
         renderAdminCompletedReport();
       });
+      document.getElementById('btn-admin-full-backup')?.addEventListener('click', exportAdminFullBackupJson);
       document.getElementById('btn-export-completed-xlsx')?.addEventListener('click', exportCompletedToExcel);
       document.getElementById('btn-export-completed-csv')?.addEventListener('click', () => exportCompletedToCsv(false));
 
@@ -4754,7 +5748,7 @@
         const refInput = document.getElementById('new-ref-no');
         const initialRef = generateNextRefNo();
         if (refInput) refInput.value = initialRef;
-        document.getElementById('new-priority').value = 'REGULAR';
+        document.getElementById('new-priority').value = DEFAULT_ARTA_PRIORITY;
         document.getElementById('new-subject').value = '';
 
         const fromSelect = document.getElementById('new-from-unit');
@@ -4806,7 +5800,7 @@
           return;
         }
         const refNo = document.getElementById('new-ref-no').value.trim() || generateNextRefNo();
-        const priority = document.getElementById('new-priority').value || 'REGULAR';
+        const priority = document.getElementById('new-priority').value || DEFAULT_ARTA_PRIORITY;
         const subject = document.getElementById('new-subject').value.trim();
         const fromUnit = normalizeUnitId(document.getElementById('new-from-unit').value);
         const toUnit = normalizeUnitId(document.getElementById('new-to-unit').value);
@@ -4930,7 +5924,7 @@
           return;
         }
         const subject = document.getElementById('edit-doc-subject').value.trim();
-        const priority = document.getElementById('edit-doc-priority').value || 'REGULAR';
+        const priority = document.getElementById('edit-doc-priority').value || DEFAULT_ARTA_PRIORITY;
         if (!subject) {
           showToast('Subject cannot be empty.', 'warning');
           return;
@@ -5249,8 +6243,27 @@
       const unitEl = document.getElementById('header-user-unit');
       if (nameEl) nameEl.textContent = session.fullName;
       if (unitEl) unitEl.textContent = session.label;
-      document.getElementById('btn-manage-staff')?.classList.toggle('hidden', !isCurrentUserAdmin());
-      document.getElementById('btn-admin-completed-reports')?.classList.toggle('hidden', !isCurrentUserAdmin());
+      const isAdmin = isCurrentUserAdmin();
+      document.getElementById('btn-manage-staff')?.classList.toggle('hidden', !isAdmin);
+      document.getElementById('btn-admin-completed-reports')?.classList.toggle('hidden', !isAdmin);
+      document.getElementById('btn-admin-yearly-analytics')?.classList.toggle('hidden', !isAdmin);
+
+      const completedOpt = document.getElementById('status-filter-opt-completed');
+      const statusEl = document.getElementById('status-filter');
+      if (completedOpt) {
+        completedOpt.hidden = isAdmin;
+        completedOpt.disabled = isAdmin;
+      }
+      if (isAdmin && statusEl && statusEl.value === 'COMPLETED') {
+        selectedStatusFilter = 'ALL';
+        statusEl.value = 'ALL';
+      }
+      const registrySubtitle = document.getElementById('registry-subtitle');
+      if (registrySubtitle) {
+        registrySubtitle.textContent = isAdmin
+          ? 'Showing active & returned routing slips only. Completed / Filed documents are separated in Completed Reports.'
+          : 'Click any document to view its visual roadmap, route to another unit, or print the official slip.';
+      }
 
       myUnitStation = session.station || 'ALL';
       safeStorageSet(MY_UNIT_KEY, myUnitStation);
@@ -5266,6 +6279,8 @@
       syncSessionGeneration += 1;
       clearStaleStaffDocumentCaches(currentAuthUser.staffId);
       loadDocumentsLocal();
+      loadPendingQueue();
+      renderPendingSyncBanner();
       applyLoggedInUserUI(currentAuthUser);
       renderDashboard();
       await syncFromSupabase(true);
@@ -5659,7 +6674,9 @@
         clearSessionSensitiveState();
         document.getElementById('btn-manage-staff')?.classList.add('hidden');
         document.getElementById('btn-admin-completed-reports')?.classList.add('hidden');
+        document.getElementById('btn-admin-yearly-analytics')?.classList.add('hidden');
         document.getElementById('admin-completed-modal')?.classList.add('hidden');
+        document.getElementById('admin-yearly-modal')?.classList.add('hidden');
         closeTrackerModal();
         document.getElementById('login-staff-name').value = '';
         document.getElementById('login-unit-pin').value = '';
@@ -5755,6 +6772,10 @@
     window.addEventListener('unhandledrejection', (e) => {
       console.warn('Handled async error:', e.reason);
     });
+    window.addEventListener('error', (e) => {
+      console.error('Runtime error:', e.error || e.message);
+      showCrashRecoveryBanner('A display glitch was caught safely. Click Reload to recover.');
+    });
 
     document.addEventListener('DOMContentLoaded', async () => {
       try {
@@ -5800,6 +6821,8 @@
             }
             clearStaleStaffDocumentCaches(authUser.id);
             loadDocumentsLocal();
+            loadPendingQueue();
+            renderPendingSyncBanner();
             applyLoggedInUserUI(currentAuthUser);
             renderDashboard();
             await syncFromSupabase(true);
@@ -5825,6 +6848,8 @@
                 }
                 clearStaleStaffDocumentCaches(authUser.id);
                 loadDocumentsLocal();
+                loadPendingQueue();
+                renderPendingSyncBanner();
                 applyLoggedInUserUI(currentAuthUser);
                 renderDashboard();
                 updateCloudStatusUI(false, 'Restored saved session offline; auto-sync will reconnect automatically.');
