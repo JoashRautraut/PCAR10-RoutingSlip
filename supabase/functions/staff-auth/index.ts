@@ -17,6 +17,7 @@ const ALLOWED_STAFF_UNITS = new Set([
   "Misamis Oriental",
   "Misamis Occidental",
   "2099",
+  "BAC X",
 ]);
 
 function json(body: unknown, status = 200) {

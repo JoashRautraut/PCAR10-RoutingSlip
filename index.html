@@ -33,6 +33,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- SheetJS (xlsx) CDN for Native Excel (.xlsx) Export -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF CDN for Direct Official Routing Slip PDF Download -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -88,8 +90,43 @@
         max-height: 297mm !important;
         overflow: hidden !important;
       }
-      body > *:not(#print-modal) {
+      body.print-mode-completed-pdf,
+      body.print-mode-completed-pdf html {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      body:not(.print-mode-completed-pdf) > *:not(#print-modal) {
         display: none !important;
+      }
+      body.print-mode-completed-pdf > *:not(#completed-pdf-export-container) {
+        display: none !important;
+      }
+      body.print-mode-completed-pdf #completed-pdf-export-container {
+        display: block !important;
+        position: static !important;
+        width: 210mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+      }
+      body.print-mode-completed-pdf .completed-pdf-page {
+        width: 210mm !important;
+        height: 296mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        page-break-after: always !important;
+        break-after: page !important;
+        background: #ffffff !important;
+      }
+      body.print-mode-completed-pdf .completed-pdf-page:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+      body.print-mode-completed-pdf .completed-pdf-page .half-a4-sheet:nth-child(2) {
+        border-bottom: none !important;
       }
       #print-modal {
         position: static !important;
@@ -204,6 +241,7 @@
     body.qr-readonly-mode #mobile-kpi-modal,
     body.qr-readonly-mode #mobile-bottom-dock-wrap,
     body.qr-readonly-mode #mobile-account-modal,
+    body.qr-readonly-mode #completed-pdf-export-container,
     body.qr-readonly-mode #qr-scan-user-bar,
     body.qr-readonly-mode #qr-login-screen {
       display: none !important;
@@ -226,6 +264,7 @@
     body.qr-scan-mode #mobile-kpi-modal,
     body.qr-scan-mode #mobile-bottom-dock-wrap,
     body.qr-scan-mode #mobile-account-modal,
+    body.qr-scan-mode #completed-pdf-export-container,
     body.qr-scan-mode #incoming-alert-popup,
     body.qr-scan-mode #tracker-backdrop,
     body.qr-readonly-mode #tracker-backdrop {
@@ -788,6 +827,9 @@
               <option value="FU" class="text-slate-900">FU</option>
               <option value="Disbursing" class="text-slate-900">Disbursing</option>
               <option value="CPRO" class="text-slate-900">Regulatory (CPRO)</option>
+              <optgroup label="Separate Office" class="text-slate-900">
+                <option value="BAC X" class="text-slate-900">BAC X</option>
+              </optgroup>
             </select>
           </div>
 
@@ -1715,24 +1757,6 @@
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
-          <label
-            for="input-custom-bg"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
-            title="Optional: Load your exact PNG letterhead image as background"
-          >
-            <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
-            <span class="hidden sm:inline">Upload BG Image</span>
-          </label>
-          <input id="input-custom-bg" type="file" accept="image/*" class="hidden" />
-          <button
-            id="btn-reset-bg"
-            type="button"
-            class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/80 hover:bg-rose-500 text-white transition cursor-pointer"
-            title="Revert to default letterhead background"
-          >
-            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-            <span>Reset BG</span>
-          </button>
           <button
             id="btn-print-now"
             type="button"
@@ -1751,15 +1775,25 @@
         </div>
       </div>
 
-      <div id="batch-selector-bar" class="hidden bg-amber-50 border-b border-amber-200 px-5 py-2.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs no-print">
-        <div class="flex items-center gap-2 flex-1">
-          <span class="font-bold text-amber-900 whitespace-nowrap">Top Slip (1st Half):</span>
-          <select id="batch-select-doc-1" class="flex-1 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-medium text-slate-800"></select>
+      <div id="batch-selector-bar" class="hidden bg-amber-50/90 border-b border-amber-200 px-5 py-3 space-y-2.5 text-xs no-print shrink-0">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-extrabold text-amber-950">Select 2 Routing Slips (2-in-1 Whole A4):</span>
+            <span id="batch-selected-status" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-[#14532d]">0 / 2 selected</span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <input
+              id="batch-picker-search"
+              type="text"
+              placeholder="Search Ref No. or Subject..."
+              class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs text-slate-800 w-44 sm:w-52 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+            />
+            <button id="btn-batch-same-twice" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-[#14532d] border border-emerald-300 font-bold text-[11px] transition cursor-pointer" title="Print the 1st selected slip on both Top and Bottom">Same Slip &times;2</button>
+            <button id="btn-batch-swap" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[11px] transition cursor-pointer" title="Swap Top and Bottom slips">Swap</button>
+            <button id="btn-batch-clear" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[11px] transition cursor-pointer" title="Clear selected slips">Clear</button>
+          </div>
         </div>
-        <div class="flex items-center gap-2 flex-1">
-          <span class="font-bold text-amber-900 whitespace-nowrap">Bottom Slip (2nd Half):</span>
-          <select id="batch-select-doc-2" class="flex-1 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-medium text-slate-800"></select>
-        </div>
+        <div id="batch-doc-picker" class="max-h-36 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pr-1"></div>
       </div>
 
       <div class="overflow-auto p-5 bg-slate-200 flex-1 flex flex-col items-center">
@@ -1908,7 +1942,7 @@
             <i data-lucide="file-spreadsheet" class="w-4 h-4 text-amber-300"></i>
             <span>Completed Documents Report</span>
           </h2>
-          <p class="text-[11px] text-emerald-100 mt-0.5">Admin-only completed &amp; filed routing slips with native Excel (.xlsx) export.</p>
+          <p id="completed-report-subtitle" class="text-[11px] text-emerald-100 mt-0.5">Completed &amp; filed routing slips with native Excel (.xlsx) export.</p>
         </div>
         <button id="btn-close-admin-completed" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" title="Close">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -1940,7 +1974,7 @@
             <input id="completed-report-search" type="text" placeholder="Search Ref No., Subject, or Staff..."
               class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600" />
           </div>
-          <div>
+          <div id="completed-report-unit-wrap">
             <label for="completed-report-unit" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Unit / Province</label>
             <select id="completed-report-unit"
               class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600">
@@ -2004,6 +2038,12 @@
             class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition cursor-pointer">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
             <span>Export CSV</span>
+          </button>
+          <button id="btn-export-completed-pdf" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition cursor-pointer"
+            title="Save all filtered completed routing slips as an official multi-page PDF (2 slips per A4 page)">
+            <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+            <span>Save Slips (PDF)</span>
           </button>
           <button id="btn-export-completed-xlsx" type="button"
             class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#14532d] hover:bg-[#15803d] text-white shadow-xs transition cursor-pointer">
@@ -2286,8 +2326,20 @@
             <option value="FU">FU</option>
             <option value="Disbursing">Disbursing</option>
             <option value="CPRO">Regulatory (CPRO)</option>
+            <optgroup label="Separate Office">
+              <option value="BAC X">BAC X</option>
+            </optgroup>
           </select>
         </div>
+
+        <button
+          id="m-acc-completed-reports"
+          type="button"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#14532d] border border-emerald-200 text-xs font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Completed Reports (.xlsx)</span>
+        </button>
 
         <div class="grid grid-cols-2 gap-2 pt-1">
           <button
@@ -2310,6 +2362,9 @@
       </div>
     </div>
   </div>
+
+  <!-- ==================== COMPLETED SLIPS MULTI-PAGE PDF CONTAINER ==================== -->
+  <div id="completed-pdf-export-container" class="hidden" aria-hidden="true"></div>
 
   <!-- ==================== TOAST NOTIFICATION ==================== -->
   <div id="toast-container" class="fixed bottom-20 md:bottom-5 right-4 md:right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -2341,12 +2396,17 @@
 
     // Provincial / Satellite Offices (available as originating offices in FROM dropdown)
     const PROVINCIAL_OFFICES = [
-      { id: 'Bukidnon Satellite Office', name: 'Bukidnon Satellite Office', fullName: 'Bukidnon Satellite Office', short: 'Bukidnon' },
-      { id: 'Camiguin Satellite Office', name: 'Camiguin Satellite Office', fullName: 'Camiguin Satellite Office', short: 'Camiguin' },
-      { id: 'Lanao del Norte', name: 'Lanao del Norte', fullName: 'Lanao del Norte Provincial Office', short: 'Lanao Norte' },
-      { id: 'Misamis Oriental', name: 'Misamis Oriental', fullName: 'Misamis Oriental Provincial Office', short: 'Mis. Or.' },
-      { id: 'Misamis Occidental', name: 'Misamis Occidental', fullName: 'Misamis Occidental Provincial Office', short: 'Mis. Occ.' },
-      { id: '2099', name: 'Other Region / Office', fullName: 'Other Region / Office', short: 'Other Office' },
+      { id: 'Bukidnon Satellite Office', name: 'Bukidnon Satellite Office', fullName: 'Bukidnon Satellite Office', short: 'Bukidnon', refCode: 'BUK' },
+      { id: 'Camiguin Satellite Office', name: 'Camiguin Satellite Office', fullName: 'Camiguin Satellite Office', short: 'Camiguin', refCode: 'CAM' },
+      { id: 'Lanao del Norte', name: 'Lanao del Norte', fullName: 'Lanao del Norte Provincial Office', short: 'Lanao del Norte', refCode: 'LDN' },
+      { id: 'Misamis Oriental', name: 'Misamis Oriental', fullName: 'Misamis Oriental Provincial Office', short: 'Mis. Or.', refCode: 'MOR' },
+      { id: 'Misamis Occidental', name: 'Misamis Occidental', fullName: 'Misamis Occidental Provincial Office', short: 'Mis. Occ.', refCode: 'MOC' },
+      { id: '2099', name: 'Other Region / Office', fullName: 'Other Region / Office', short: 'Other Office', refCode: 'EXT' },
+    ];
+
+    // Separate Special Office (kept distinct from Regional Units & Provincial Offices)
+    const SPECIAL_OFFICES = [
+      { id: 'BAC X', name: 'BAC X', fullName: 'BAC X', short: 'BAC X', refCode: 'BACX' },
     ];
 
     // Official PCA Region X 16 Routing Actions (Exact match to ROUTING-SLIP_R10 2.pdf)
@@ -2411,7 +2471,8 @@
     let activeTrackerDocId = null;
     let activePrintDocId = null;
     let printMode = 'single'; // 'single' | 'batch'
-    let customBgDataUrl = null;
+    let batchSelectedDocIds = [];
+    let batchPickerQuery = '';
     let routeFormMode = 'forward'; // 'forward' | 'return'
     let isPublicTrackMode = false;
     let isFocusedQrScanMode = false;
@@ -2782,6 +2843,8 @@
       incomingAlertDocId = null;
       activeTrackerDocId = null;
       activePrintDocId = null;
+      batchSelectedDocIds = [];
+      batchPickerQuery = '';
       searchQuery = '';
       selectedUnitFilter = 'ALL';
       selectedStaffScope = 'ALL';
@@ -2797,7 +2860,6 @@
       adminYearlyChartCache.clear();
       pendingQueueIds.clear();
       lastCloudSearchTerm = '';
-      customBgDataUrl = null;
       currentAuthUser = null;
       documents = [];
 
@@ -2833,6 +2895,8 @@
       });
       document.getElementById('pending-sync-banner')?.classList.add('hidden');
       document.getElementById('crash-recovery-banner')?.classList.add('hidden');
+      document.getElementById('completed-pdf-export-container')?.replaceChildren();
+      document.body.classList.remove('print-mode-completed-pdf');
 
       if (realtimeSyncTimeoutId) {
         clearTimeout(realtimeSyncTimeoutId);
@@ -2886,6 +2950,7 @@
       if (lower === 'au' || lower === 'administrative unit' || lower === 'au (administrative unit)') return 'AU';
       if (lower === 'fu' || lower === 'accounting unit' || lower === 'fu (accounting unit)') return 'FU';
       if (lower === 'disbursing' || lower === 'disbursing unit') return 'Disbursing';
+      if (lower === 'bac x' || lower === 'bacx' || lower === 'bac-x') return 'BAC X';
       return raw;
     }
 
@@ -2896,6 +2961,9 @@
 
       const provMatch = PROVINCIAL_OFFICES.find((p) => p.id.toLowerCase() === normalized.toLowerCase());
       if (provMatch) return provMatch;
+
+      const specialMatch = SPECIAL_OFFICES.find((s) => s.id.toLowerCase() === normalized.toLowerCase());
+      if (specialMatch) return specialMatch;
 
       return {
         id: normalized,
@@ -3056,26 +3124,40 @@
       };
     }
 
-    function generateNextRefNo() {
+    function getRefCodeForUnit(unitId) {
+      const normalized = normalizeUnitId(unitId);
+      if (!normalized) return '';
+      const provMatch = PROVINCIAL_OFFICES.find((p) => p.id.toLowerCase() === normalized.toLowerCase());
+      if (provMatch?.refCode) return provMatch.refCode;
+      const specialMatch = SPECIAL_OFFICES.find((s) => s.id.toLowerCase() === normalized.toLowerCase());
+      return specialMatch?.refCode || '';
+    }
+
+    function generateNextRefNo(fromUnit = null) {
       const year = new Date().getFullYear();
-      const prefix = `PCA-R10-${year}-`;
+      const code = getRefCodeForUnit(fromUnit);
+      const prefix = code ? `PCA-R10-${code}-${year}-` : `PCA-R10-${year}-`;
       let maxNum = 0;
       documents.forEach((doc) => {
         if (doc.refNo && doc.refNo.startsWith(prefix)) {
           const tail = doc.refNo.slice(prefix.length);
-          const parsed = parseInt(tail, 10);
-          if (!isNaN(parsed) && parsed > maxNum) maxNum = parsed;
+          if (/^\d+$/.test(tail)) {
+            const parsed = parseInt(tail, 10);
+            if (!isNaN(parsed) && parsed > maxNum) maxNum = parsed;
+          }
         }
       });
       return `${prefix}${String(maxNum + 1).padStart(3, '0')}`;
     }
 
-    async function fetchNextRefNoFromSupabase() {
+    async function fetchNextRefNoFromSupabase(fromUnit = null) {
+      const code = getRefCodeForUnit(fromUnit);
       const client = initSupabaseClient();
-      if (!client) return generateNextRefNo();
+      if (!client) return generateNextRefNo(fromUnit);
       try {
         const { data, error } = await client.rpc('next_routing_ref_no', {
           p_year: new Date().getFullYear(),
+          p_code: code || null,
         });
         if (!error && typeof data === 'string' && data.trim()) {
           return data.trim();
@@ -3083,7 +3165,7 @@
       } catch {
         // Fallback to local calculation if offline or RPC unavailable.
       }
-      return generateNextRefNo();
+      return generateNextRefNo(fromUnit);
     }
 
     function getQrBaseUrl() {
@@ -3747,7 +3829,7 @@
         renderRoadmapOnly(incomingDoc);
       }
       if (!document.getElementById('admin-completed-modal')?.classList.contains('hidden')) {
-        if (isCurrentUserAdmin() && loadAllDocumentsMode === false && hasMoreServerDocs) {
+        if (!loadAllDocumentsMode && hasMoreServerDocs) {
           void ensureAllCompletedDocsLoadedForAdmin();
         }
         renderAdminCompletedReport();
@@ -4050,12 +4132,21 @@
     // 6. POPULATE SELECT OPTIONS & DASHBOARD RENDERERS
     // =========================================================================
     function populateSelectOptions() {
-      // Destination units (PCA Region X Units)
-      const destUnitHtml = UNITS.map(
-        (u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.fullName)}</option>`
-      ).join('');
+      const specialOfficeOptgroup = `
+        <optgroup label="Separate Office (BAC X)">
+          ${SPECIAL_OFFICES.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.fullName)}</option>`).join('')}
+        </optgroup>
+      `;
 
-      // Originating units (PCA Region X Units + Provincial / Satellite Offices)
+      // Destination units (PCA Region X Units + Separate Office BAC X)
+      const destUnitHtml = `
+        <optgroup label="PCA Region X Units">
+          ${UNITS.map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.fullName)}</option>`).join('')}
+        </optgroup>
+        ${specialOfficeOptgroup}
+      `;
+
+      // Originating units (PCA Region X Units + Provincial / Satellite Offices + Separate Office BAC X)
       const fromUnitHtml = `
         <optgroup label="PCA Region X Units">
           ${UNITS.map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.fullName)}</option>`).join('')}
@@ -4063,6 +4154,7 @@
         <optgroup label="Provincial / Satellite Offices">
           ${PROVINCIAL_OFFICES.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.fullName)}</option>`).join('')}
         </optgroup>
+        ${specialOfficeOptgroup}
       `;
 
       const newFromEl = document.getElementById('new-from-unit');
@@ -4168,7 +4260,7 @@
     function getFilteredDocuments() {
       const isAdmin = isCurrentUserAdmin();
       return getVisibleDocuments().filter((doc) => {
-        if (isAdmin && doc.status === 'COMPLETED') {
+        if (doc.status === 'COMPLETED') {
           return false;
         }
         const normalizedCurr = normalizeUnitId(doc.currentUnit);
@@ -4268,9 +4360,10 @@
           return;
         }
         const unitInfo = getUnitInfo(currentAuthUser.unitId);
-        const allCount = visibleDocs.length;
-        const inboxCount = visibleDocs.filter((d) => isDocumentAtCurrentUserUnit(d)).length;
-        const sentCount = visibleDocs.filter((d) => isDocumentOutgoingForCurrentUser(d)).length;
+        const activeVisibleDocs = visibleDocs.filter((d) => d.status !== 'COMPLETED');
+        const allCount = activeVisibleDocs.length;
+        const inboxCount = activeVisibleDocs.filter((d) => isDocumentAtCurrentUserUnit(d)).length;
+        const sentCount = activeVisibleDocs.filter((d) => isDocumentOutgoingForCurrentUser(d)).length;
         const scopes = [
           { key: 'ALL', label: `All (${unitInfo.short})`, count: allCount },
           { key: 'INBOX', label: 'Inbox / Incoming', count: inboxCount },
@@ -4419,6 +4512,34 @@
         `;
       });
 
+      if (SPECIAL_OFFICES.length > 0) {
+        html += `<span class="w-px h-6 bg-slate-200 self-center mx-0.5 shrink-0"></span>`;
+        SPECIAL_OFFICES.forEach((s) => {
+          const count = visibleDocs.filter(
+            (d) => d.status !== 'COMPLETED' && normalizeUnitId(d.currentUnit) === s.id
+          ).length;
+          const isSelected = selectedUnitFilter === s.id;
+          const btnClass = isSelected
+            ? 'bg-amber-700 text-white border-amber-700 shadow-xs'
+            : 'bg-amber-50/80 text-amber-950 border-amber-300 hover:bg-amber-100';
+          const badgeClass = isSelected
+            ? 'bg-white text-amber-900'
+            : count > 0
+            ? 'bg-amber-200 text-amber-950'
+            : 'bg-white text-amber-700 border border-amber-200';
+          html += `
+            <button
+              type="button"
+              data-unit-pill="${escapeHtml(s.id)}"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 whitespace-nowrap ${btnClass}"
+            >
+              <span>${escapeHtml(s.name)}</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}">${count}</span>
+            </button>
+          `;
+        });
+      }
+
       container.innerHTML = html;
       container.querySelectorAll('[data-unit-pill]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -4463,6 +4584,29 @@
             </button>
           `;
         });
+        if (SPECIAL_OFFICES.length > 0) {
+          sbHtml += `<div class="pt-1.5 mt-1.5 border-t border-emerald-900/10"><p class="px-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-widest text-amber-700">Separate Office</p>`;
+          SPECIAL_OFFICES.forEach((s) => {
+            const count = visibleDocs.filter(
+              (d) => d.status !== 'COMPLETED' && normalizeUnitId(d.currentUnit) === s.id
+            ).length;
+            const isSelected = selectedUnitFilter === s.id;
+            sbHtml += `
+              <button
+                type="button"
+                data-sidebar-unit-pill="${escapeHtml(s.id)}"
+                class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer text-left ${isSelected ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-950 bg-amber-50/60 hover:bg-amber-100/80'}"
+              >
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-7 h-7 rounded-lg text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/20 text-white' : 'bg-amber-200/80 text-amber-950'}">BACX</span>
+                  <span class="truncate">${escapeHtml(s.name)}</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${isSelected ? 'bg-white text-amber-950' : count > 0 ? 'bg-amber-300 text-amber-950' : 'bg-white/80 text-amber-700'}">${count}</span>
+              </button>
+            `;
+          });
+          sbHtml += `</div>`;
+        }
         sbShortcuts.innerHTML = sbHtml;
         sbShortcuts.querySelectorAll('[data-sidebar-unit-pill]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -5548,10 +5692,8 @@
         if (entry) {
           const fromUnitShort = getUnitInfo(entry.fromUnit).short;
           const toUnitShort = getUnitInfo(entry.toUnit).short;
-          const senderLast = extractLastName(entry.sender);
-          const recipientLast = extractLastName(entry.recipient);
-          const fromCell = `${fromUnitShort}${senderLast ? ' / ' + senderLast : ''}`;
-          const toCell = `${toUnitShort}${recipientLast ? ' / ' + recipientLast : ''}`;
+          const fromCell = fromUnitShort;
+          const toCell = toUnitShort;
           const dateCell = formatShortDate(entry.timestamp);
           const timeCell = formatShortTime(entry.timestamp);
           const actionCell = entry.actionNo ? String(entry.actionNo) : '';
@@ -5560,7 +5702,7 @@
             : entry.remarks || '';
 
           tableRowsHtml += `
-            <tr class="h-[21px] text-[7.5px] leading-tight">
+            <tr class="h-[20px] text-[7.5px] leading-tight">
               <td class="border border-black px-1 py-0.5 font-semibold truncate max-w-[95px]">${escapeHtml(fromCell)}</td>
               <td class="border border-black px-1 py-0.5 font-semibold truncate max-w-[95px]">${escapeHtml(toCell)}</td>
               <td class="border border-black px-1 py-0.5 text-center whitespace-nowrap">${escapeHtml(dateCell)}</td>
@@ -5572,7 +5714,7 @@
           `;
         } else {
           tableRowsHtml += `
-            <tr class="h-[21px]">
+            <tr class="h-[20px]">
               <td class="border border-black px-1 py-0.5">&nbsp;</td>
               <td class="border border-black px-1 py-0.5">&nbsp;</td>
               <td class="border border-black px-1 py-0.5">&nbsp;</td>
@@ -5603,9 +5745,9 @@
           })
           .join('');
 
-      const activeBgSrc = customBgDataUrl || DEFAULT_LETTERHEAD_BG;
+      const activeBgSrc = DEFAULT_LETTERHEAD_BG;
       const letterheadBgHtml = activeBgSrc
-        ? `<img src="${escapeHtml(activeBgSrc)}" alt="PCA Region X Letterhead" onerror="this.style.display='none'" class="absolute top-0 left-0 w-full h-auto max-w-none pointer-events-none select-none z-0" />`
+        ? `<img src="${escapeHtml(activeBgSrc)}" alt="PCA Region X Letterhead" onerror="this.style.display='none'" class="absolute -top-[4px] left-0 w-[90%] h-auto max-w-none pointer-events-none select-none z-0" />`
         : '';
 
       containerEl.innerHTML = `
@@ -5615,7 +5757,7 @@
         <div class="relative z-10 flex flex-col justify-start h-full text-black select-none">
 
           <!-- TOP OFFICIAL HEADER + UNSTRETCHED LOGOS + REF CONTROL NO. BOX & QR CODE -->
-          <div class="relative flex items-center justify-center min-h-[84px] pt-1">
+          <div class="relative flex items-center justify-center min-h-[94px] pt-1">
             <!-- Centered formal serif agency text cleared from left logos and right Ref No + QR -->
             <div class="w-full font-serif text-center leading-[1.16] px-[210px]">
               <p class="text-[7.2px] font-normal uppercase text-black">REPUBLIC OF THE PHILIPPINES</p>
@@ -5652,8 +5794,8 @@
           <table class="w-full border-collapse border border-black bg-white table-fixed">
             <thead>
               <tr class="bg-white text-[6.6px] font-extrabold text-center leading-[1.12]">
-                <th class="border border-black px-1 py-1 w-[16%]">FROM<br/><span class="font-normal text-[5.8px]">(Province / Unit &amp; Last Name)</span></th>
-                <th class="border border-black px-1 py-1 w-[16%]">FOR / TO<br/><span class="font-normal text-[5.8px]">(Province / Unit &amp; Last Name)</span></th>
+                <th class="border border-black px-1 py-1 w-[16%]">FROM<br/><span class="font-normal text-[5.8px]">(Province / Unit)</span></th>
+                <th class="border border-black px-1 py-1 w-[16%]">FOR / TO<br/><span class="font-normal text-[5.8px]">(Province / Unit)</span></th>
                 <th class="border border-black px-1 py-1 w-[10%]">DATE</th>
                 <th class="border border-black px-1 py-1 w-[10%]">TIME</th>
                 <th class="border border-black px-1 py-1 w-[15%]">SENDER<br/><span class="font-normal text-[5.8px]">(Full Name &amp; Signature)</span></th>
@@ -5701,6 +5843,119 @@
       }
     }
 
+    function renderBatchSheetsFromSelection() {
+      const visibleDocs = getVisibleDocuments();
+      const sheet1 = document.getElementById('print-sheet-1');
+      const sheet2 = document.getElementById('print-sheet-2');
+      const statusBadge = document.getElementById('batch-selected-status');
+
+      const d1 = batchSelectedDocIds[0] ? visibleDocs.find((d) => d.id === batchSelectedDocIds[0]) : null;
+      const d2 = batchSelectedDocIds[1] ? visibleDocs.find((d) => d.id === batchSelectedDocIds[1]) : null;
+
+      if (d1) {
+        renderRoutingSlipSheet(sheet1, d1, 'qr-canvas-1');
+      } else if (sheet1) {
+        sheet1.innerHTML = `<div class="h-full flex items-center justify-center text-center text-xs font-semibold text-slate-400 border-2 border-dashed border-slate-300 rounded-xl p-6">Select 1st Routing Slip (Top Half) from the list above</div>`;
+      }
+
+      if (d2) {
+        renderRoutingSlipSheet(sheet2, d2, 'qr-canvas-2');
+      } else if (sheet2) {
+        sheet2.innerHTML = `<div class="h-full flex items-center justify-center text-center text-xs font-semibold text-slate-400 border-2 border-dashed border-slate-300 rounded-xl p-6">Select 2nd Routing Slip (Bottom Half) or click &ldquo;Same Slip &times;2&rdquo;</div>`;
+      }
+
+      if (statusBadge) {
+        const count = batchSelectedDocIds.length;
+        statusBadge.textContent =
+          count >= 2 ? '2 / 2 selected — Ready to Print' : `${count} / 2 selected — pick ${2 - count} more`;
+        statusBadge.className =
+          count >= 2
+            ? 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-[#14532d]'
+            : 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-200 text-amber-950';
+      }
+    }
+
+    function renderBatchDocPicker() {
+      const pickerEl = document.getElementById('batch-doc-picker');
+      if (!pickerEl) return;
+      const visibleDocs = getVisibleDocuments();
+      const q = batchPickerQuery.trim().toLowerCase();
+      const matchingDocs = q
+        ? visibleDocs.filter((d) => {
+            const unitName = getUnitInfo(d.currentUnit).name.toLowerCase();
+            return (
+              (d.refNo || '').toLowerCase().includes(q) ||
+              (d.subject || '').toLowerCase().includes(q) ||
+              unitName.includes(q)
+            );
+          })
+        : visibleDocs;
+
+      if (matchingDocs.length === 0) {
+        pickerEl.innerHTML = `<div class="col-span-full text-center py-3 text-xs text-slate-500 bg-white/80 rounded-lg border border-amber-200">No routing slips match &ldquo;${escapeHtml(batchPickerQuery)}&rdquo;.</div>`;
+        return;
+      }
+
+      pickerEl.innerHTML = matchingDocs
+        .map((doc) => {
+          const isTop = batchSelectedDocIds[0] === doc.id;
+          const isBottom = batchSelectedDocIds[1] === doc.id;
+          const unitShort = getUnitInfo(doc.currentUnit).short || doc.currentUnit || '';
+          let cardClass = 'bg-white border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40';
+          let slotBadge = `<span class="w-4 h-4 rounded border border-slate-300 bg-white shrink-0"></span>`;
+          if (isTop && isBottom) {
+            cardClass = 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500/40';
+            slotBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-[#14532d] text-white shrink-0">Top &amp; Bottom (&times;2)</span>`;
+          } else if (isTop) {
+            cardClass = 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500/40';
+            slotBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-[#14532d] text-white shrink-0">&#10003; 1st &bull; Top</span>`;
+          } else if (isBottom) {
+            cardClass = 'bg-amber-100/70 border-amber-500 ring-1 ring-amber-500/40';
+            slotBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-600 text-white shrink-0">&#10003; 2nd &bull; Bottom</span>`;
+          }
+
+          return `
+            <button
+              type="button"
+              data-batch-doc-id="${escapeHtml(doc.id)}"
+              class="text-left p-2 rounded-xl border transition cursor-pointer flex items-start justify-between gap-2 ${cardClass}"
+            >
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-mono text-[11px] font-extrabold text-[#14532d]">${escapeHtml(doc.refNo)}</span>
+                  <span class="text-[10px] font-semibold text-slate-500 truncate">${escapeHtml(unitShort)}</span>
+                </div>
+                <p class="text-[11px] font-semibold text-slate-800 truncate mt-0.5" title="${escapeHtml(doc.subject)}">${escapeHtml(doc.subject)}</p>
+              </div>
+              ${slotBadge}
+            </button>
+          `;
+        })
+        .join('');
+
+      pickerEl.querySelectorAll('[data-batch-doc-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const docId = btn.getAttribute('data-batch-doc-id');
+          if (!docId) return;
+          const isTop = batchSelectedDocIds[0] === docId;
+          const isBottom = batchSelectedDocIds[1] === docId;
+
+          if (isTop && isBottom) {
+            batchSelectedDocIds = [];
+          } else if (isTop || isBottom) {
+            batchSelectedDocIds = batchSelectedDocIds.filter((id) => id !== docId);
+          } else if (batchSelectedDocIds.length < 2) {
+            batchSelectedDocIds.push(docId);
+          } else {
+            showToast('2 slips already selected (Top & Bottom). Click a selected slip to uncheck it first.', 'warning');
+            return;
+          }
+          renderBatchDocPicker();
+          renderBatchSheetsFromSelection();
+        });
+      });
+    }
+
     function setPrintModalMode(mode) {
       printMode = mode;
       const btnSingle = document.getElementById('btn-mode-single-print');
@@ -5720,25 +5975,15 @@
         printLabel.textContent = 'Print 2-in-1 Whole A4';
         hint.innerHTML = `<i data-lucide="scissors" class="w-3.5 h-3.5 text-slate-500"></i><span>Formatted for <strong>2-in-1 Whole A4 Bond Paper</strong> (Top &amp; Bottom Half A4 slips with dashed cut line).</span>`;
 
-        const sel1 = document.getElementById('batch-select-doc-1');
-        const sel2 = document.getElementById('batch-select-doc-2');
         const visibleDocs = getVisibleDocuments();
-        const optionsHtml = visibleDocs
-          .map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.refNo)} — ${escapeHtml(d.subject.slice(0, 42))}</option>`)
-          .join('');
-        sel1.innerHTML = optionsHtml;
-        sel2.innerHTML = optionsHtml;
-
-        if (visibleDocs.some((d) => d.id === activePrintDocId)) sel1.value = activePrintDocId;
-        if (visibleDocs.length > 1) {
-          const secondDoc = visibleDocs.find((d) => d.id !== sel1.value) || visibleDocs[0];
-          sel2.value = secondDoc.id;
+        batchSelectedDocIds = batchSelectedDocIds.filter((id) => visibleDocs.some((d) => d.id === id));
+        if (batchSelectedDocIds.length === 0 && visibleDocs.length > 0) {
+          const firstDoc = visibleDocs.find((d) => d.id === activePrintDocId) || visibleDocs[0];
+          const secondDoc = visibleDocs.find((d) => d.id !== firstDoc.id) || firstDoc;
+          batchSelectedDocIds = [firstDoc.id, secondDoc.id];
         }
-
-        const d1 = visibleDocs.find((d) => d.id === sel1.value) || visibleDocs[0];
-        const d2 = visibleDocs.find((d) => d.id === sel2.value) || visibleDocs[0];
-        if (d1) renderRoutingSlipSheet(document.getElementById('print-sheet-1'), d1, 'qr-canvas-1');
-        if (d2) renderRoutingSlipSheet(document.getElementById('print-sheet-2'), d2, 'qr-canvas-2');
+        renderBatchDocPicker();
+        renderBatchSheetsFromSelection();
       } else {
         document.body.classList.remove('print-mode-batch');
         document.body.classList.add('print-mode-single');
@@ -5770,6 +6015,10 @@
         return;
       }
       activePrintDocId = docId || visibleDocs[0]?.id || null;
+      batchSelectedDocIds = [];
+      batchPickerQuery = '';
+      const pickerSearchEl = document.getElementById('batch-picker-search');
+      if (pickerSearchEl) pickerSearchEl.value = '';
       document.getElementById('print-modal').classList.remove('hidden');
       setPrintModalMode(startInBatch ? 'batch' : 'single');
       if (allowNewSlipPreview && requestedDoc) {
@@ -5859,6 +6108,9 @@
         <optgroup label="Provincial / Satellite Offices">
           ${PROVINCIAL_OFFICES.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.fullName)}</option>`).join('')}
         </optgroup>
+        <optgroup label="Separate Office (BAC X)">
+          ${SPECIAL_OFFICES.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.fullName)}</option>`).join('')}
+        </optgroup>
       `;
     }
 
@@ -5880,7 +6132,8 @@
 
     async function ensureAllCompletedDocsLoadedForAdmin() {
       if (
-        !isCurrentUserAdmin() ||
+        !currentAuthUser ||
+        isPublicTrackMode ||
         loadAllDocumentsMode ||
         !hasMoreServerDocs ||
         Array.isArray(adminCompletedArchiveDocs)
@@ -5908,18 +6161,22 @@
     }
 
     function getCompletedReportRows() {
+      const isAdmin = isCurrentUserAdmin();
       const search = (document.getElementById('completed-report-search')?.value || '').trim().toLowerCase();
       const unitFilter = document.getElementById('completed-report-unit')?.value || 'ALL';
       const fromDate = document.getElementById('completed-report-from')?.value || '';
       const toDate = document.getElementById('completed-report-to')?.value || '';
 
-      const sourceCompleted = Array.isArray(adminCompletedArchiveDocs)
+      const rawCompleted = Array.isArray(adminCompletedArchiveDocs)
         ? adminCompletedArchiveDocs
         : documents.filter((doc) => doc.status === 'COMPLETED');
+      const sourceCompleted = isAdmin
+        ? rawCompleted
+        : rawCompleted.filter((doc) => doc.status === 'COMPLETED' && canCurrentUserViewDocument(doc));
 
       return sourceCompleted
         .filter((doc) => {
-          if (unitFilter !== 'ALL' && !isUnitInvolvedInDocument(doc, unitFilter)) {
+          if (isAdmin && unitFilter !== 'ALL' && !isUnitInvolvedInDocument(doc, unitFilter)) {
             return false;
           }
           const completedKey = toLocalDateKey(doc.updatedAt || doc.createdAt);
@@ -5984,8 +6241,8 @@
     }
 
     function exportCompletedToCsv(isFallback = false) {
-      if (!isCurrentUserAdmin()) {
-        showToast('Only the System Admin can export completed document reports.', 'warning');
+      if (!currentAuthUser || isPublicTrackMode) {
+        showToast('Sign in to export completed document reports.', 'warning');
         return;
       }
       const list = getCompletedReportRows();
@@ -5993,6 +6250,10 @@
         showToast('No completed documents to export.', 'warning');
         return;
       }
+      const unitSlug =
+        !isCurrentUserAdmin() && currentAuthUser?.unitId
+          ? `${getUnitInfo(currentAuthUser.unitId).short.replace(/[^a-zA-Z0-9_-]/g, '')}-`
+          : '';
       const records = buildCompletedExportRecords(list);
       const headers = Object.keys(records[0]);
       const rows = records.map((rec) => headers.map((h) => csvEscapeSafe(rec[h])).join(','));
@@ -6001,7 +6262,7 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `PCA-R10-Completed-Documents-${getCurrentDateInput()}.csv`;
+      link.download = `PCA-R10-${unitSlug}Completed-Documents-${getCurrentDateInput()}.csv`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -6014,8 +6275,8 @@
     }
 
     function exportCompletedToExcel() {
-      if (!isCurrentUserAdmin()) {
-        showToast('Only the System Admin can export completed document reports.', 'warning');
+      if (!currentAuthUser || isPublicTrackMode) {
+        showToast('Sign in to export completed document reports.', 'warning');
         return;
       }
       const list = getCompletedReportRows();
@@ -6027,6 +6288,10 @@
         exportCompletedToCsv(true);
         return;
       }
+      const unitSlug =
+        !isCurrentUserAdmin() && currentAuthUser?.unitId
+          ? `${getUnitInfo(currentAuthUser.unitId).short.replace(/[^a-zA-Z0-9_-]/g, '')}-`
+          : '';
 
       const records = buildCompletedExportRecords(list);
       const wb = window.XLSX.utils.book_new();
@@ -6088,8 +6353,404 @@
       ];
       window.XLSX.utils.book_append_sheet(wb, wsSummary, 'Unit Summary');
 
-      window.XLSX.writeFile(wb, `PCA-R10-Completed-Documents-${getCurrentDateInput()}.xlsx`);
+      window.XLSX.writeFile(wb, `PCA-R10-${unitSlug}Completed-Documents-${getCurrentDateInput()}.xlsx`);
       showToast(`Exported ${list.length} completed document(s) to Excel (.xlsx)!`);
+    }
+
+    let cachedLetterheadHeaderPdfAsset = null;
+
+    async function getLetterheadHeaderPdfAsset() {
+      if (cachedLetterheadHeaderPdfAsset) return cachedLetterheadHeaderPdfAsset;
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = reject;
+          el.src = encodeURI(DEFAULT_LETTERHEAD_BG);
+        });
+        if (!img?.naturalWidth || !img?.naturalHeight) return null;
+        const cropH = Math.max(1, Math.round(img.naturalHeight * 0.135));
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = cropH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.drawImage(img, 0, 0, img.naturalWidth, cropH, 0, 0, img.naturalWidth, cropH);
+        cachedLetterheadHeaderPdfAsset = {
+          dataUrl: canvas.toDataURL('image/png'),
+          aspect: cropH / img.naturalWidth,
+        };
+        return cachedLetterheadHeaderPdfAsset;
+      } catch {
+        return null;
+      }
+    }
+
+    function generateQrPngDataUrl(text) {
+      if (!window.QRCode) return null;
+      const tmp = document.createElement('div');
+      tmp.style.position = 'fixed';
+      tmp.style.left = '-9999px';
+      tmp.style.top = '-9999px';
+      document.body.appendChild(tmp);
+      try {
+        new window.QRCode(tmp, {
+          text,
+          width: 160,
+          height: 160,
+          colorDark: '#000000',
+          colorLight: '#ffffff',
+          correctLevel: window.QRCode.CorrectLevel.M,
+        });
+        const canvas = tmp.querySelector('canvas');
+        if (canvas) {
+          const pad = 4;
+          const out = document.createElement('canvas');
+          out.width = canvas.width + pad * 2;
+          out.height = canvas.height + pad * 2;
+          const octx = out.getContext('2d');
+          if (octx) {
+            octx.fillStyle = '#ffffff';
+            octx.fillRect(0, 0, out.width, out.height);
+            octx.drawImage(canvas, pad, pad);
+            return out.toDataURL('image/png');
+          }
+          return canvas.toDataURL('image/png');
+        }
+        const img = tmp.querySelector('img');
+        const src = img?.getAttribute('src') || '';
+        return src.startsWith('data:image/') ? src : null;
+      } catch {
+        return null;
+      } finally {
+        tmp.remove();
+      }
+    }
+
+    function fitPdfText(pdf, value, maxWidth) {
+      const raw = String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+      if (!raw) return '';
+      if (pdf.getTextWidth(raw) <= maxWidth) return raw;
+      let trimmed = raw;
+      while (trimmed.length > 1 && pdf.getTextWidth(`${trimmed}...`) > maxWidth) {
+        trimmed = trimmed.slice(0, -1);
+      }
+      return `${trimmed}...`;
+    }
+
+    function drawOfficialRoutingSlipOnPdf(pdf, doc, offsetY, headerAsset) {
+      const history = Array.isArray(doc?.history) ? doc.history : [];
+      const lastEntry = history[history.length - 1] || {};
+      const selectedActionNo = Number(lastEntry.actionNo || 0);
+
+      // Clean white half-A4 canvas
+      pdf.setFillColor(255, 255, 255);
+      pdf.rect(0, offsetY, 210, 148, 'F');
+
+      // 1. Unstretched top letterhead banner (Bagong Pilipinas + DA-PCA logos)
+      if (headerAsset?.dataUrl && headerAsset?.aspect) {
+        try {
+          pdf.addImage(headerAsset.dataUrl, 'PNG', 0, offsetY, 188, 188 * headerAsset.aspect);
+        } catch {
+          // Ignore image errors so vector slip still exports cleanly.
+        }
+      }
+
+      // 2. Centered official serif agency header
+      pdf.setTextColor(0, 0, 0);
+      pdf.setFont('times', 'normal');
+      pdf.setFontSize(7);
+      pdf.text('REPUBLIC OF THE PHILIPPINES', 105, offsetY + 9.5, { align: 'center' });
+
+      pdf.setFont('times', 'bold');
+      pdf.setFontSize(7.5);
+      pdf.text('DEPARTMENT OF AGRICULTURE', 105, offsetY + 13, { align: 'center' });
+
+      pdf.setFontSize(9.2);
+      pdf.text('PHILIPPINE COCONUT AUTHORITY', 105, offsetY + 16.8, { align: 'center' });
+
+      pdf.setFontSize(7.8);
+      pdf.text('Region X - Northern Mindanao', 105, offsetY + 20.4, { align: 'center' });
+
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(6);
+      pdf.setTextColor(20, 83, 45);
+      pdf.text('Zone 3, Poblacion, El Salvador City, Misamis Oriental, 9017', 105, offsetY + 23.6, {
+        align: 'center',
+      });
+      pdf.text('Tel. No.: (088) 851-9668 | Email Address: pca_regionx@pca.gov.ph', 105, offsetY + 26.5, {
+        align: 'center',
+      });
+
+      // 3. Top-right Reference Control No. box + QR code
+      pdf.setTextColor(0, 0, 0);
+      pdf.setDrawColor(0, 0, 0);
+      pdf.setLineWidth(0.25);
+
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(6.2);
+      pdf.text('REFERENCE CONTROL NO.:', 144, offsetY + 13.5);
+
+      pdf.setFillColor(255, 255, 255);
+      pdf.rect(144, offsetY + 15, 36.5, 6.5, 'FD');
+      pdf.setFont('courier', 'bold');
+      pdf.setFontSize(7.2);
+      pdf.text(fitPdfText(pdf, doc.refNo || '', 34), 162.25, offsetY + 19.3, { align: 'center' });
+
+      pdf.setFillColor(255, 255, 255);
+      pdf.rect(182.5, offsetY + 5.5, 19.5, 22.5, 'FD');
+      const qrDataUrl = generateQrPngDataUrl(buildTrackUrl(doc.refNo));
+      if (qrDataUrl) {
+        try {
+          pdf.addImage(qrDataUrl, 'PNG', 183.75, offsetY + 6.5, 17, 17);
+        } catch {
+          // Skip QR raster if unsupported.
+        }
+      }
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(5);
+      pdf.text('SCAN TO TRACK', 192.25, offsetY + 26.4, { align: 'center' });
+
+      // 4. Centered ROUTING SLIP title
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(10.5);
+      pdf.text('ROUTING SLIP', 105, offsetY + 33.5, { align: 'center' });
+
+      // 5. SUBJECT box
+      pdf.setFillColor(255, 255, 255);
+      pdf.rect(8, offsetY + 36, 194, 6.5, 'FD');
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(7.8);
+      pdf.text('SUBJECT:', 10, offsetY + 40.3);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text(fitPdfText(pdf, doc.subject || '', 172), 26, offsetY + 40.3);
+
+      // 6. 7-column x 10-row routing table
+      const tableX = 8;
+      const tableTop = offsetY + 43.8;
+      const colWidths = [30, 30, 19, 18, 33, 14, 50];
+      const headerH = 8;
+      const rowH = 6.4;
+      const visibleHistory = history.slice(-10);
+
+      // Table header row
+      let curX = tableX;
+      const headers = [
+        ['FROM', '(Province / Unit)'],
+        ['FOR / TO', '(Province / Unit)'],
+        ['DATE', ''],
+        ['TIME', ''],
+        ['SENDER', '(Full Name & Signature)'],
+        ['ACTION', 'NO.'],
+        ['COMMENTS/REMARKS', ''],
+      ];
+      headers.forEach(([topLbl, subLbl], idx) => {
+        const w = colWidths[idx];
+        pdf.setFillColor(255, 255, 255);
+        pdf.rect(curX, tableTop, w, headerH, 'FD');
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(6.2);
+        if (subLbl) {
+          pdf.text(topLbl, curX + w / 2, tableTop + 3.4, { align: 'center' });
+          pdf.setFont('helvetica', idx === 5 ? 'bold' : 'normal');
+          pdf.setFontSize(idx === 5 ? 6.2 : 5.2);
+          pdf.text(subLbl, curX + w / 2, tableTop + 6.4, { align: 'center' });
+        } else {
+          pdf.text(topLbl, curX + w / 2, tableTop + 4.9, { align: 'center' });
+        }
+        curX += w;
+      });
+
+      // 10 movement rows
+      for (let r = 0; r < 10; r += 1) {
+        const rowY = tableTop + headerH + r * rowH;
+        const entry = visibleHistory[r];
+        curX = tableX;
+
+        const cells = entry
+          ? [
+              getUnitInfo(entry.fromUnit).short || '',
+              getUnitInfo(entry.toUnit).short || '',
+              formatShortDate(entry.timestamp),
+              formatShortTime(entry.timestamp),
+              entry.sender || '',
+              entry.actionNo ? String(entry.actionNo) : '',
+              entry.isReturn
+                ? `[RETURNED: ${entry.returnReason || 'May Mali'}] ${entry.remarks || ''}`.trim()
+                : entry.remarks || '',
+            ]
+          : ['', '', '', '', '', '', ''];
+
+        cells.forEach((val, idx) => {
+          const w = colWidths[idx];
+          pdf.setFillColor(255, 255, 255);
+          pdf.rect(curX, rowY, w, rowH, 'FD');
+          if (val) {
+            pdf.setFont('helvetica', idx === 0 || idx === 1 || idx === 4 || idx === 5 ? 'bold' : 'normal');
+            pdf.setFontSize(6.6);
+            const fitted = fitPdfText(pdf, val, w - 2);
+            if (idx === 2 || idx === 3 || idx === 5) {
+              pdf.text(fitted, curX + w / 2, rowY + 4.3, { align: 'center' });
+            } else {
+              pdf.text(fitted, curX + 1.2, rowY + 4.3);
+            }
+          }
+          curX += w;
+        });
+      }
+
+      // 7. Connected ACTION REQUESTED (4x4) + Official Red Note
+      const actionBoxY = tableTop + headerH + 10 * rowH; // offsetY + 115.8
+      const actionBoxH = 26.5;
+      pdf.setFillColor(255, 255, 255);
+      pdf.rect(tableX, actionBoxY, 194, actionBoxH, 'FD');
+
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(6.8);
+      pdf.setTextColor(0, 0, 0);
+      pdf.text('ACTION REQUESTED:', tableX + 2, actionBoxY + 3.6);
+
+      const colOffsets = [tableX + 2, tableX + 50, tableX + 98, tableX + 146];
+      ACTION_LIST.forEach((act, idx) => {
+        const colIdx = Math.floor(idx / 4);
+        const rowIdx = idx % 4;
+        const ax = colOffsets[colIdx];
+        const ay = actionBoxY + 7.2 + rowIdx * 3.5;
+        const isChecked = act.no === selectedActionNo;
+
+        if (isChecked) {
+          pdf.setFillColor(220, 252, 231);
+          pdf.rect(ax - 0.8, ay - 2.5, 45, 3.2, 'F');
+          // Draw crisp vector checkmark
+          pdf.setDrawColor(20, 83, 45);
+          pdf.setLineWidth(0.35);
+          pdf.line(ax, ay - 0.9, ax + 0.8, ay - 0.1);
+          pdf.line(ax + 0.8, ay - 0.1, ax + 2.2, ay - 1.9);
+          pdf.setDrawColor(0, 0, 0);
+          pdf.setLineWidth(0.25);
+        }
+
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(6.2);
+        pdf.setTextColor(0, 0, 0);
+        const labelText = `${act.no} ${act.text}`;
+        pdf.text(fitPdfText(pdf, labelText, 42.5), isChecked ? ax + 3 : ax, ay);
+      });
+
+      pdf.setFont('helvetica', 'boldoblique');
+      pdf.setFontSize(5.5);
+      pdf.setTextColor(192, 0, 0);
+      const noteText =
+        'Note: Do not annotate this form with actions such as APPROVAL, DISAPPROVAL, CONCURRENCE, or any similar remarks. All endorsements or decisions must be recorded through the prescribed channels.';
+      const noteLines = pdf.splitTextToSize(noteText, 190);
+      pdf.text(noteLines, tableX + 2, actionBoxY + 22.1);
+      pdf.setTextColor(0, 0, 0);
+    }
+
+    async function exportCompletedSlipsAsPdf(targetDocs, customTitle = '') {
+      if (!currentAuthUser || isPublicTrackMode) {
+        showToast('Sign in to save completed routing slips as PDF.', 'warning');
+        return;
+      }
+      const list = Array.isArray(targetDocs) ? targetDocs : [];
+      if (list.length === 0) {
+        showToast('No completed routing slips to save as PDF.', 'warning');
+        return;
+      }
+
+      const unitSlug =
+        !isCurrentUserAdmin() && currentAuthUser?.unitId
+          ? `${getUnitInfo(currentAuthUser.unitId).short.replace(/[^a-zA-Z0-9_-]/g, '')}-`
+          : '';
+      const defaultTitle = `PCA-R10-${unitSlug}Completed-Routing-Slips-${getCurrentDateInput()}`;
+      const fileTitle = (customTitle || defaultTitle).replace(/[^a-zA-Z0-9_-]/g, '_');
+
+      // Primary path: direct client-side vector .pdf download (works in Antigravity preview & all browsers)
+      if (window.jspdf && typeof window.jspdf.jsPDF === 'function') {
+        try {
+          const headerAsset = await getLetterheadHeaderPdfAsset();
+          const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+          const totalPages = Math.ceil(list.length / 2);
+
+          for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+            if (pageIdx > 0) pdf.addPage();
+            const topDoc = list[pageIdx * 2];
+            const bottomDoc = list[pageIdx * 2 + 1];
+            if (topDoc) drawOfficialRoutingSlipOnPdf(pdf, topDoc, 0, headerAsset);
+            if (bottomDoc) {
+              pdf.setDrawColor(148, 163, 184);
+              pdf.setLineWidth(0.25);
+              if (typeof pdf.setLineDashPattern === 'function') {
+                pdf.setLineDashPattern([2, 2], 0);
+              }
+              pdf.line(6, 148.5, 204, 148.5);
+              if (typeof pdf.setLineDashPattern === 'function') {
+                pdf.setLineDashPattern([], 0);
+              }
+              drawOfficialRoutingSlipOnPdf(pdf, bottomDoc, 148.5, headerAsset);
+            }
+          }
+
+          pdf.save(`${fileTitle}.pdf`);
+          showToast(
+            `Saved ${list.length} official routing slip${list.length === 1 ? '' : 's'} to ${fileTitle}.pdf!`
+          );
+          return;
+        } catch (err) {
+          console.error('Direct PDF generation failed, falling back to print dialog:', err);
+        }
+      }
+
+      // Offline fallback when jsPDF CDN is unavailable: render print container and open browser print dialog
+      const exportHost = document.getElementById('completed-pdf-export-container');
+      if (!exportHost) return;
+
+      exportHost.replaceChildren();
+      const totalPages = Math.ceil(list.length / 2);
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+        const pageDiv = document.createElement('div');
+        pageDiv.className = 'completed-pdf-page';
+        for (let slot = 0; slot < 2; slot += 1) {
+          const itemIdx = pageIdx * 2 + slot;
+          const doc = list[itemIdx];
+          if (!doc) break;
+          const sheetDiv = document.createElement('div');
+          sheetDiv.className =
+            'half-a4-sheet mx-auto px-7 py-3 bg-white text-black flex flex-col justify-between';
+          pageDiv.appendChild(sheetDiv);
+          renderRoutingSlipSheet(sheetDiv, doc, `completed-pdf-qr-${itemIdx}`);
+        }
+        exportHost.appendChild(pageDiv);
+      }
+
+      const prevTitle = document.title;
+      const hadSingle = document.body.classList.contains('print-mode-single');
+      const hadBatch = document.body.classList.contains('print-mode-batch');
+
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        document.title = prevTitle;
+        document.body.classList.remove('print-mode-completed-pdf');
+        if (hadSingle) document.body.classList.add('print-mode-single');
+        if (hadBatch) document.body.classList.add('print-mode-batch');
+        exportHost.replaceChildren();
+      };
+
+      document.body.classList.remove('print-mode-single', 'print-mode-batch');
+      document.body.classList.add('print-mode-completed-pdf');
+      document.title = fileTitle;
+      showToast('Choose "Save as PDF" (enable Background graphics) in the print dialog.');
+
+      window.addEventListener('afterprint', cleanup, { once: true });
+      setTimeout(() => {
+        try {
+          window.print();
+        } catch {
+          cleanup();
+        }
+      }, 180);
     }
 
     async function exportAdminFullBackupJson() {
@@ -6204,15 +6865,30 @@
               <td class="py-2.5 px-3.5 whitespace-nowrap text-slate-600">${escapeHtml(formatDisplayDateTime(doc.updatedAt))}</td>
               <td class="py-2.5 px-3.5 whitespace-nowrap font-semibold text-emerald-800">${escapeHtml(turnaroundText)}</td>
               <td class="py-2.5 px-3.5 whitespace-nowrap text-right">
-                <button type="button" data-completed-view-id="${escapeHtml(doc.id)}"
-                  class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-[#14532d] text-[#14532d] hover:text-white font-semibold transition cursor-pointer">
-                  View
-                </button>
+                <div class="inline-flex items-center justify-end gap-1.5">
+                  <button type="button" data-completed-pdf-id="${escapeHtml(doc.id)}"
+                    class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white font-semibold transition cursor-pointer"
+                    title="Save this official routing slip as PDF">
+                    PDF
+                  </button>
+                  <button type="button" data-completed-view-id="${escapeHtml(doc.id)}"
+                    class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-[#14532d] text-[#14532d] hover:text-white font-semibold transition cursor-pointer">
+                    View
+                  </button>
+                </div>
               </td>
             </tr>
           `;
         })
         .join('');
+
+      tbody.querySelectorAll('[data-completed-pdf-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const docId = btn.getAttribute('data-completed-pdf-id');
+          const doc = list.find((d) => d.id === docId);
+          if (doc) void exportCompletedSlipsAsPdf([doc], `${doc.refNo}-Routing-Slip`);
+        });
+      });
 
       tbody.querySelectorAll('[data-completed-view-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -6380,16 +7056,30 @@
       document.getElementById('btn-export-csv')?.addEventListener('click', exportLogbookCsv);
       document.getElementById('btn-open-batch-print')?.addEventListener('click', () => openPrintModal(null, true));
 
-      // Admin Completed Documents Modal & Excel Export
+      // Completed Documents Modal & Excel Export (Admin: all units; Staff: own unit)
       const completedModal = document.getElementById('admin-completed-modal');
       const openAdminCompletedModal = () => {
-        if (!isCurrentUserAdmin()) {
-          showToast('Only the System Admin can open Completed Reports.', 'warning');
+        if (!currentAuthUser || isPublicTrackMode) {
+          showToast('Sign in to view Completed Reports.', 'warning');
           return;
+        }
+        const isAdmin = isCurrentUserAdmin();
+        const subtitleEl = document.getElementById('completed-report-subtitle');
+        if (subtitleEl) {
+          subtitleEl.textContent = isAdmin
+            ? 'All completed & filed routing slips across PCA Region X with native Excel (.xlsx) export.'
+            : `Completed & filed routing slips for ${currentAuthUser.label} with native Excel (.xlsx) export.`;
+        }
+        document.getElementById('completed-report-unit-wrap')?.classList.toggle('hidden', !isAdmin);
+        const backupBtn = document.getElementById('btn-admin-full-backup');
+        if (backupBtn) {
+          backupBtn.classList.toggle('hidden', !isAdmin);
+          backupBtn.classList.toggle('inline-flex', isAdmin);
         }
         completedModal?.classList.remove('hidden');
         renderAdminCompletedReport();
         void ensureAllCompletedDocsLoadedForAdmin();
+        safeRenderIcons();
       };
       const closeAdminCompletedModal = () => completedModal?.classList.add('hidden');
 
@@ -6448,6 +7138,10 @@
         closeMobileAccountModal();
         document.getElementById('btn-edit-profile')?.click();
       });
+      document.getElementById('m-acc-completed-reports')?.addEventListener('click', () => {
+        closeMobileAccountModal();
+        openAdminCompletedModal();
+      });
       document.getElementById('m-acc-logout')?.addEventListener('click', () => {
         closeMobileAccountModal();
         document.getElementById('btn-logout')?.click();
@@ -6467,11 +7161,7 @@
       document.getElementById('m-kpi-card-returned')?.addEventListener('click', () => applyMobileStatusFilter('RETURNED'));
       document.getElementById('m-kpi-card-completed')?.addEventListener('click', () => {
         closeMobileKpiModal();
-        if (isCurrentUserAdmin()) {
-          openAdminCompletedModal();
-        } else {
-          applyMobileStatusFilter('COMPLETED');
-        }
+        openAdminCompletedModal();
       });
       document.getElementById('admin-chart-year')?.addEventListener('change', (e) => {
         adminChartYear = Number(e.target.value) || new Date().getFullYear();
@@ -6483,15 +7173,7 @@
         renderAdminYearlyChart();
       });
       document.getElementById('kpi-card-completed')?.addEventListener('click', () => {
-        if (isCurrentUserAdmin()) {
-          openAdminCompletedModal();
-        } else {
-          selectedStatusFilter = 'COMPLETED';
-          const statusEl = document.getElementById('status-filter');
-          if (statusEl) statusEl.value = 'COMPLETED';
-          dashboardVisibleLimit = DASHBOARD_PAGE_SIZE;
-          renderDocumentList();
-        }
+        openAdminCompletedModal();
       });
       document.getElementById('btn-close-admin-completed')?.addEventListener('click', closeAdminCompletedModal);
       document.getElementById('admin-completed-backdrop')?.addEventListener('click', closeAdminCompletedModal);
@@ -6516,16 +7198,32 @@
         renderAdminCompletedReport();
       });
       document.getElementById('btn-admin-full-backup')?.addEventListener('click', exportAdminFullBackupJson);
+      document.getElementById('btn-export-completed-pdf')?.addEventListener('click', () => {
+        void exportCompletedSlipsAsPdf(getCompletedReportRows());
+      });
       document.getElementById('btn-export-completed-xlsx')?.addEventListener('click', exportCompletedToExcel);
       document.getElementById('btn-export-completed-csv')?.addEventListener('click', () => exportCompletedToCsv(false));
 
       // New Routing Slip Modal
       const newModal = document.getElementById('new-doc-modal');
+      let lastAutoGeneratedRefNo = '';
+      const refreshNewModalRefNo = async (fromUnit) => {
+        const refInput = document.getElementById('new-ref-no');
+        const localRef = generateNextRefNo(fromUnit);
+        if (refInput && (!refInput.value.trim() || refInput.value.trim() === lastAutoGeneratedRefNo)) {
+          refInput.value = localRef;
+          lastAutoGeneratedRefNo = localRef;
+        }
+        const globalNextRef = await fetchNextRefNoFromSupabase(fromUnit);
+        if (refInput && !newModal?.classList.contains('hidden') && refInput.value.trim() === localRef) {
+          refInput.value = globalNextRef;
+          lastAutoGeneratedRefNo = globalNextRef;
+        }
+      };
+
       const openNewModal = async () => {
         if (!currentAuthUser || isPublicTrackMode) return;
         const refInput = document.getElementById('new-ref-no');
-        const initialRef = generateNextRefNo();
-        if (refInput) refInput.value = initialRef;
         document.getElementById('new-priority').value = DEFAULT_ARTA_PRIORITY;
         document.getElementById('new-subject').value = '';
 
@@ -6550,7 +7248,10 @@
           }
         }
 
-        document.getElementById('new-to-unit').value = defaultFrom === 'ORM' ? 'TU' : 'ORM';
+        const resolvedFromUnit = fromSelect?.value || defaultFrom;
+        lastAutoGeneratedRefNo = '';
+        if (refInput) refInput.value = '';
+        document.getElementById('new-to-unit').value = resolvedFromUnit === 'ORM' ? 'TU' : 'ORM';
         document.getElementById('new-sender').value = currentAuthUser ? currentAuthUser.fullName || '' : '';
         document.getElementById('new-recipient').value = '';
         document.getElementById('new-action-no').value = '1';
@@ -6558,12 +7259,13 @@
         newModal?.classList.remove('hidden');
         safeRenderIcons();
 
-        const globalNextRef = await fetchNextRefNoFromSupabase();
-        if (refInput && !newModal?.classList.contains('hidden') && refInput.value === initialRef) {
-          refInput.value = globalNextRef;
-        }
+        await refreshNewModalRefNo(resolvedFromUnit);
       };
       const closeNewModal = () => newModal?.classList.add('hidden');
+
+      document.getElementById('new-from-unit')?.addEventListener('change', (e) => {
+        void refreshNewModalRefNo(e.target.value);
+      });
 
       document.getElementById('btn-open-new-modal')?.addEventListener('click', openNewModal);
       document.getElementById('dock-btn-new')?.addEventListener('click', openNewModal);
@@ -6579,6 +7281,10 @@
       document.querySelectorAll('#sidebar-staff-summary-wrap [data-sb-kpi-filter]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const statusVal = btn.getAttribute('data-sb-kpi-filter') || 'ALL';
+          if (statusVal === 'COMPLETED') {
+            openAdminCompletedModal();
+            return;
+          }
           selectedStatusFilter = statusVal;
           const statusEl = document.getElementById('status-filter');
           if (statusEl) statusEl.value = statusVal;
@@ -6598,10 +7304,10 @@
           showToast('Sign in before creating a routing slip.', 'warning');
           return;
         }
-        const refNo = document.getElementById('new-ref-no').value.trim() || generateNextRefNo();
+        const fromUnit = normalizeUnitId(document.getElementById('new-from-unit').value);
+        const refNo = document.getElementById('new-ref-no').value.trim() || generateNextRefNo(fromUnit);
         const priority = document.getElementById('new-priority').value || DEFAULT_ARTA_PRIORITY;
         const subject = document.getElementById('new-subject').value.trim();
-        const fromUnit = normalizeUnitId(document.getElementById('new-from-unit').value);
         const toUnit = normalizeUnitId(document.getElementById('new-to-unit').value);
         const sender = document.getElementById('new-sender').value.trim();
         const recipient = document.getElementById('new-recipient').value.trim();
@@ -6653,7 +7359,7 @@
         try {
           let saveResult = await saveDocToSupabase(newDoc, { silentError: true });
           if (!saveResult?.ok && /routing_documents_ref_no_key|duplicate key/i.test(saveResult?.error || '')) {
-            const freshRefNo = await fetchNextRefNoFromSupabase();
+            const freshRefNo = await fetchNextRefNoFromSupabase(fromUnit);
             if (freshRefNo && freshRefNo !== newDoc.refNo) {
               newDoc.refNo = freshRefNo;
               const refInput = document.getElementById('new-ref-no');
@@ -6930,36 +7636,43 @@
       document.getElementById('btn-mode-single-print')?.addEventListener('click', () => setPrintModalMode('single'));
       document.getElementById('btn-mode-batch-print')?.addEventListener('click', () => setPrintModalMode('batch'));
 
-      document.getElementById('batch-select-doc-1')?.addEventListener('change', (e) => {
-        const d1 = getVisibleDocuments().find((d) => d.id === e.target.value);
-        if (d1) renderRoutingSlipSheet(document.getElementById('print-sheet-1'), d1, 'qr-canvas-1');
+      document.getElementById('batch-picker-search')?.addEventListener('input', (e) => {
+        batchPickerQuery = e.target.value || '';
+        renderBatchDocPicker();
       });
-      document.getElementById('batch-select-doc-2')?.addEventListener('change', (e) => {
-        const d2 = getVisibleDocuments().find((d) => d.id === e.target.value);
-        if (d2) renderRoutingSlipSheet(document.getElementById('print-sheet-2'), d2, 'qr-canvas-2');
+      document.getElementById('btn-batch-same-twice')?.addEventListener('click', () => {
+        const visibleDocs = getVisibleDocuments();
+        const baseId = batchSelectedDocIds[0] || activePrintDocId || visibleDocs[0]?.id;
+        if (!baseId) {
+          showToast('No routing slip available to duplicate.', 'warning');
+          return;
+        }
+        batchSelectedDocIds = [baseId, baseId];
+        renderBatchDocPicker();
+        renderBatchSheetsFromSelection();
+      });
+      document.getElementById('btn-batch-swap')?.addEventListener('click', () => {
+        if (batchSelectedDocIds.length !== 2) {
+          showToast('Select 2 routing slips first before swapping.', 'warning');
+          return;
+        }
+        batchSelectedDocIds = [batchSelectedDocIds[1], batchSelectedDocIds[0]];
+        renderBatchDocPicker();
+        renderBatchSheetsFromSelection();
+      });
+      document.getElementById('btn-batch-clear')?.addEventListener('click', () => {
+        batchSelectedDocIds = [];
+        renderBatchDocPicker();
+        renderBatchSheetsFromSelection();
       });
 
-      document.getElementById('input-custom-bg')?.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          customBgDataUrl = ev.target.result;
-          document.getElementById('btn-reset-bg')?.classList.remove('hidden');
-          setPrintModalMode(printMode);
-          showToast('Custom letterhead background applied.');
-        };
-        reader.readAsDataURL(file);
+      document.getElementById('btn-print-now')?.addEventListener('click', () => {
+        if (printMode === 'batch' && batchSelectedDocIds.length < 2) {
+          showToast('Please select 2 routing slips (or click Same Slip ×2) before printing 2-in-1 Whole A4.', 'warning');
+          return;
+        }
+        window.print();
       });
-
-      document.getElementById('btn-reset-bg')?.addEventListener('click', () => {
-        customBgDataUrl = null;
-        document.getElementById('btn-reset-bg')?.classList.add('hidden');
-        setPrintModalMode(printMode);
-        showToast('Reverted to default letterhead background.');
-      });
-
-      document.getElementById('btn-print-now')?.addEventListener('click', () => window.print());
       document.getElementById('btn-close-print')?.addEventListener('click', () => {
         document.getElementById('print-modal')?.classList.add('hidden');
       });
@@ -7044,12 +7757,17 @@
       if (nameEl) nameEl.textContent = session.fullName;
       if (unitEl) unitEl.textContent = session.label;
       const isAdmin = isCurrentUserAdmin();
-      ['btn-manage-staff', 'btn-admin-completed-reports', 'btn-admin-yearly-analytics'].forEach((id) => {
+      ['btn-manage-staff', 'btn-admin-yearly-analytics'].forEach((id) => {
         const btn = document.getElementById(id);
         if (!btn) return;
         btn.classList.toggle('hidden', !isAdmin);
         btn.classList.toggle('flex', isAdmin);
       });
+      const completedReportsBtn = document.getElementById('btn-admin-completed-reports');
+      if (completedReportsBtn) {
+        completedReportsBtn.classList.remove('hidden');
+        completedReportsBtn.classList.add('flex');
+      }
       ['sidebar-btn-scope-all', 'sidebar-btn-scope-inbox', 'sidebar-btn-scope-sent'].forEach((id) => {
         const btn = document.getElementById(id);
         if (!btn) return;
@@ -7067,18 +7785,17 @@
       const completedOpt = document.getElementById('status-filter-opt-completed');
       const statusEl = document.getElementById('status-filter');
       if (completedOpt) {
-        completedOpt.hidden = isAdmin;
-        completedOpt.disabled = isAdmin;
+        completedOpt.hidden = true;
+        completedOpt.disabled = true;
       }
-      if (isAdmin && statusEl && statusEl.value === 'COMPLETED') {
+      if (statusEl && statusEl.value === 'COMPLETED') {
         selectedStatusFilter = 'ALL';
         statusEl.value = 'ALL';
       }
       const registrySubtitle = document.getElementById('registry-subtitle');
       if (registrySubtitle) {
-        registrySubtitle.textContent = isAdmin
-          ? 'Showing active & returned routing slips only. Completed / Filed documents are separated in Completed Reports.'
-          : 'Click any document to view its visual roadmap, route to another unit, or print the official slip.';
+        registrySubtitle.textContent =
+          'Showing active & returned routing slips only. Completed / Filed documents are separated in Completed Reports.';
       }
 
       myUnitStation = session.station || 'ALL';
