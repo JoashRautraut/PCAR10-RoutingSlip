@@ -1,0 +1,13 @@
+{
+  "name": "pcar10-routing-slip-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri",
+    "icons": "tauri icon ../../app-icon.png",
+    "build:win": "tauri build --bundles nsis"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0"
+  }
+}

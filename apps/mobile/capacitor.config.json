@@ -1,0 +1,18 @@
+{
+  "appId": "ph.gov.pca.r10.routingslip",
+  "appName": "PCA R10 Routing",
+  "webDir": "www",
+  "server": {
+    "url": "https://pcar10-routing-slip.vercel.app",
+    "cleartext": false,
+    "allowNavigation": [
+      "pcar10-routing-slip.vercel.app",
+      "*.vercel.app",
+      "scouoihzispksszdnfof.supabase.co"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#14532d"
+  }
+}

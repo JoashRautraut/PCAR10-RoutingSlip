@@ -1,0 +1,6 @@
+apps/
+.github/
+supabase/
+.vscode/
+node_modules/
+*.md

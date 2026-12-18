@@ -1,0 +1,138 @@
+name: Build Desktop & Mobile Apps
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/**'
+      - 'app-icon.png'
+      - '.github/workflows/build-apps.yml'
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows-exe:
+    name: Build Windows Installer (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'apps/desktop/src-tauri -> target'
+
+      - name: Install desktop dependencies
+        working-directory: apps/desktop
+        run: npm install
+
+      - name: Generate Tauri icons
+        working-directory: apps/desktop
+        run: npx tauri icon ../../app-icon.png
+
+      - name: Build Windows NSIS installer
+        working-directory: apps/desktop
+        run: npx tauri build --bundles nsis
+
+      - name: Stage Windows installer artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist-out -Force | Out-Null
+          $exe = Get-ChildItem -Path "apps/desktop/src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $exe) {
+            throw "No NSIS *-setup.exe installer found!"
+          }
+          Copy-Item -Path $exe.FullName -Destination "dist-out/PCA-RegionX-RoutingSlip-Windows-Setup.exe" -Force
+          Write-Host "Staged $($exe.FullName) -> dist-out/PCA-RegionX-RoutingSlip-Windows-Setup.exe"
+
+      - name: Upload Windows .exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PCA-RegionX-RoutingSlip-Windows-Setup
+          path: dist-out/PCA-RegionX-RoutingSlip-Windows-Setup.exe
+
+  build-android-apk:
+    name: Build Android App (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install mobile dependencies
+        working-directory: apps/mobile
+        run: npm install
+
+      - name: Add Capacitor Android platform
+        working-directory: apps/mobile
+        run: npx cap add android
+
+      - name: Generate Android icons and splash screens
+        working-directory: apps/mobile
+        run: npx capacitor-assets generate --android
+
+      - name: Configure QR deep links and file downloads
+        working-directory: apps/mobile
+        run: node scripts/configure-android.mjs
+
+      - name: Sync Capacitor Android
+        working-directory: apps/mobile
+        run: npx cap sync android
+
+      - name: Build Android APK
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Stage Android APK artifact
+        run: |
+          mkdir -p dist-out
+          cp apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk dist-out/PCA-RegionX-RoutingSlip-Android.apk
+
+      - name: Upload Android .apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PCA-RegionX-RoutingSlip-Android-APK
+          path: dist-out/PCA-RegionX-RoutingSlip-Android.apk
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows-exe, build-android-apk]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download built installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true

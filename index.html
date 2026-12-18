@@ -2,11 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>PCA Region X — Digital Routing Slip & Document Monitoring System</title>
-  <!-- Official DA & PCA Logo Favicon -->
+  <!-- Standalone App & iOS Home Screen Mode -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#14532d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PCA R10 Routing" />
+  <!-- Official DA & PCA Logo Favicon & iOS Icon -->
   <link rel="icon" type="image/png" href="./da-pca-logo.png?v=2" />
-  <link rel="apple-touch-icon" href="./da-pca-logo.png?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=3" />
   <!-- Suppress Tailwind CDN production console notice before loading Tailwind -->
   <script>
     (function () {
@@ -2382,7 +2389,7 @@
     const STORAGE_KEY = 'pca_r10_routing_docs_v3';
     const PENDING_OPS_KEY = 'pca_r10_pending_ops_v1';
     const MY_UNIT_KEY = 'pca_r10_my_unit_station_v1';
-    const DEFAULT_PUBLIC_SITE_URL = 'https://joashrautraut.github.io/PCAR10-RoutingSlip/';
+    const DEFAULT_PUBLIC_SITE_URL = 'https://pcar10-routing-slip.vercel.app/';
 
     // PCA Region X Internal Units (used for routing destinations, filter pills, and roadmap)
     const UNITS = [

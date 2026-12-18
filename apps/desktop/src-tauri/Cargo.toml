@@ -1,0 +1,18 @@
+[package]
+name = "pcar10-routing-slip"
+version = "1.0.0"
+description = "PCA Region X Digital Routing Slip & Document Monitoring System"
+authors = ["PCA Region X"]
+edition = "2021"
+
+[lib]
+name = "pcar10_routing_slip_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
