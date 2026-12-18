@@ -2,6 +2,27 @@ name: Build Desktop & Mobile Apps
 
 on:
   workflow_dispatch:
+    inputs:
+      msix_identity_name:
+        description: 'Microsoft Partner Center Package/Identity/Name'
+        required: false
+        default: 'PCAregionX.PCARegionXRoutingSlip'
+        type: string
+      msix_publisher:
+        description: 'Microsoft Partner Center Package/Identity/Publisher (e.g. CN=...)'
+        required: false
+        default: 'CN=C9F9C51F-E6BA-4544-B7FA-373CEFE909D2'
+        type: string
+      msix_publisher_display_name:
+        description: 'Microsoft Partner Center PublisherDisplayName'
+        required: false
+        default: 'PCA region X'
+        type: string
+      msix_version:
+        description: '4-part MSIX version (Major.Minor.Build.Revision)'
+        required: false
+        default: '1.0.0.0'
+        type: string
   push:
     branches:
       - main
@@ -14,7 +35,7 @@ on:
 
 jobs:
   build-windows-exe:
-    name: Build Windows Installer (.exe)
+    name: Build Windows Installer (.exe) & Microsoft Store (.msix)
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -56,11 +77,37 @@ jobs:
           Copy-Item -Path $exe.FullName -Destination "dist-out/PCA-RegionX-RoutingSlip-Windows-Setup.exe" -Force
           Write-Host "Staged $($exe.FullName) -> dist-out/PCA-RegionX-RoutingSlip-Windows-Setup.exe"
 
+      - name: Build Microsoft Store MSIX package
+        shell: pwsh
+        working-directory: apps/desktop
+        env:
+          MSIX_IDENTITY_NAME: ${{ inputs.msix_identity_name }}
+          MSIX_PUBLISHER: ${{ inputs.msix_publisher }}
+          MSIX_PUBLISHER_DISPLAY: ${{ inputs.msix_publisher_display_name }}
+          MSIX_VERSION: ${{ inputs.msix_version }}
+        run: |
+          $idName = if ([string]::IsNullOrWhiteSpace($env:MSIX_IDENTITY_NAME)) { 'PCAregionX.PCARegionXRoutingSlip' } else { $env:MSIX_IDENTITY_NAME }
+          $pub = if ([string]::IsNullOrWhiteSpace($env:MSIX_PUBLISHER)) { 'CN=C9F9C51F-E6BA-4544-B7FA-373CEFE909D2' } else { $env:MSIX_PUBLISHER }
+          $pubDisplay = if ([string]::IsNullOrWhiteSpace($env:MSIX_PUBLISHER_DISPLAY)) { 'PCA region X' } else { $env:MSIX_PUBLISHER_DISPLAY }
+          $ver = if ([string]::IsNullOrWhiteSpace($env:MSIX_VERSION)) { '1.0.0.0' } else { $env:MSIX_VERSION }
+          ./scripts/pack-msix.ps1 `
+            -IdentityName $idName `
+            -Publisher $pub `
+            -PublisherDisplayName $pubDisplay `
+            -Version $ver `
+            -OutputPath "../../dist-out/PCA-RegionX-RoutingSlip-MicrosoftStore.msix"
+
       - name: Upload Windows .exe artifact
         uses: actions/upload-artifact@v4
         with:
           name: PCA-RegionX-RoutingSlip-Windows-Setup
           path: dist-out/PCA-RegionX-RoutingSlip-Windows-Setup.exe
+
+      - name: Upload Microsoft Store .msix artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PCA-RegionX-RoutingSlip-MicrosoftStore-MSIX
+          path: dist-out/PCA-RegionX-RoutingSlip-MicrosoftStore.msix
 
   build-android-apk:
     name: Build Android App (.apk)
